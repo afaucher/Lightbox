@@ -1,0 +1,596 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lightbox design notes</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@75..125,400..800&display=swap" rel="stylesheet">
+<style>
+/* Lightbox design notes: the design document, split from the game.
+   COLOUR walnut ground, oak support, warm-white ink, laser red accent. The palette is fixed dark whatever data-theme says.
+   TYPE Archivo condensed 800 for titles, Archivo for text. */
+:root,:root[data-theme]{color-scheme:dark;--bg:#1e140d;--bg2:#271a11;--panel:#2f2016;--line:#4a3424;--ink:#f5ece1;--mute:#cdb9a3;--oak:#c58f58;--red:#ff5a47;--ok:#8fe6a8}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;background:var(--bg)}
+html{scroll-padding-top:64px}
+body{color:var(--ink);font:16px/1.55 Archivo,system-ui,sans-serif;font-variation-settings:"wdth" 100;overflow-x:clip}
+h1,h2,h3,h4{font-variation-settings:"wdth" 78;letter-spacing:-.02em;line-height:1.05;margin:0;text-wrap:balance}
+h1{font-size:clamp(40px,6vw,64px);font-weight:800}
+h2{font-size:clamp(28px,3.4vw,38px);font-weight:800;margin-bottom:14px}
+h3{font-size:20px;font-weight:700;margin-bottom:8px}
+h4{font-size:19px;font-weight:700}
+p{margin:0 0 12px;max-width:70ch}
+a{color:var(--oak)}
+a:focus-visible,button:focus-visible{outline:2px solid var(--oak);outline-offset:2px}
+b{font-weight:700}
+ul{padding-left:20px;margin:0 0 12px}
+ol{padding-left:24px;margin:0 0 12px}
+li{margin-bottom:6px;max-width:72ch}
+code{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:.92em;overflow-wrap:anywhere}
+pre{overflow-x:auto;background:#140d08;border:1px solid var(--line);border-radius:10px;padding:14px;font-size:14px;line-height:1.5;margin:0 0 16px}
+pre code{overflow-wrap:normal}
+.band{padding:clamp(28px,4vw,56px) max(4vw,16px)}
+.wrap{max-width:1280px;margin:0 auto}
+
+/* opening */
+.top{padding-bottom:clamp(24px,3vw,40px)}
+.top .wrap{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:20px 40px;align-items:end}
+.lede{color:var(--mute);font-size:18px;margin:14px 0 0;max-width:62ch}
+.go{display:grid;gap:6px;justify-items:start}
+.cta{display:inline-flex;align-items:center;gap:10px;min-height:48px;padding:10px 20px;border-radius:10px;background:var(--oak);color:#1e140d;font-weight:800;font-size:17px;text-decoration:none;font-variation-settings:"wdth" 90;box-shadow:0 10px 26px rgba(0,0,0,.35)}
+.cta:hover{background:#d6a26c}
+.cta svg{width:18px;height:18px;flex:none}
+.go small{color:var(--mute);font-size:14px}
+
+/* sticky section nav */
+.nav{position:sticky;top:0;z-index:5;background:rgba(30,20,13,.96);border-block:1px solid var(--line);padding:0 max(4vw,16px);backdrop-filter:blur(6px)}
+.nav .links{display:flex;gap:0;max-width:1280px;margin:0 auto;overflow-x:auto;white-space:nowrap;scrollbar-width:thin}
+.nav a{flex:none;color:var(--mute);text-decoration:none;padding:12px 9px;font-size:15px;font-variation-settings:"wdth" 90;border-bottom:2px solid transparent}
+.nav a:hover{color:var(--ink)}
+.nav a[aria-current=true]{color:var(--ink);border-bottom-color:var(--oak)}
+
+/* sections */
+section.doc{border-top:1px solid var(--line)}
+section.doc:nth-of-type(even){background:var(--bg2)}
+.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:28px 36px}
+.lead{font-size:18px}
+.sub{margin-top:26px}
+.small{font-size:14px;color:var(--mute)}
+.note{border-left:3px solid var(--oak);padding:2px 0 2px 12px}
+.cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(290px,100%),1fr));gap:14px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:14px 16px}
+.card h3,.card h4{margin-bottom:8px}
+.card p{margin:0}
+.card dl{margin:0;display:grid;grid-template-columns:auto minmax(0,1fr);gap:4px 10px;font-size:15px}
+.card dt{color:var(--oak);font-weight:600}
+.card dd{margin:0}
+.tag{display:inline-block;font-size:13px;line-height:1.5;color:#1e140d;background:var(--oak);border-radius:6px;padding:0 7px;margin-left:4px;vertical-align:middle;font-weight:700;letter-spacing:0;font-variation-settings:"wdth" 100;white-space:nowrap}
+.tag.dec,.tag.st-done{background:var(--ok)}
+.tag.st-next{background:transparent;color:var(--mute);box-shadow:inset 0 0 0 1px var(--line)}
+.tag.st-part{background:#e3c79c}
+td .tag{margin:0 4px 0 0}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:15px}
+th,td{text-align:left;vertical-align:top;padding:9px 10px;border-bottom:1px solid var(--line)}
+th{color:var(--oak);font-weight:700}
+td.got{font-variant-numeric:tabular-nums}
+.fig{margin:0}
+.fig svg{width:100%;height:auto;display:block;border-radius:12px}
+.fig figcaption{margin-top:8px}
+.art{align-items:start}.art+.art{margin-top:32px}
+.art img{display:block;max-width:100%;width:100%;height:auto;border-radius:12px;border:1px solid var(--line);background:var(--panel)}
+.prompt{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:14px 16px;display:grid;gap:8px;align-content:start}
+.prompt h3{margin:0}
+.prompt .ptext{max-width:none;font-size:15px;margin:0}
+.prompt .ph{display:flex;justify-content:space-between;align-items:center;gap:10px}
+.cp{font:inherit;font-size:14px;font-weight:700;color:var(--ink);background:var(--bg2);border:1px solid var(--line);border-radius:8px;min-height:44px;min-width:76px;padding:6px 14px;cursor:pointer;flex:none}
+.cp:hover{border-color:var(--oak)}
+.cp.ok{background:var(--ok);color:#1e140d;border-color:var(--ok)}
+.cpmsg{margin:0;font-size:14px;color:var(--mute);min-height:0}
+.cpmsg:empty{display:none}
+.foot{color:var(--mute);font-size:14px;margin-top:22px}
+footer.band{border-top:1px solid var(--line);color:var(--mute);font-size:14px}
+footer p{margin:0}
+@media(max-width:900px){.two{grid-template-columns:minmax(0,1fr)}.top .wrap{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:600px){
+ table{font-size:14px}
+ .stack thead{display:none}
+ .stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--line)}
+ .stack td{display:flex;gap:12px;border:0;padding:3px 0}
+ .stack td::before{content:attr(data-l);color:var(--oak);flex:none;width:7em;font-weight:600}
+ .stack td:first-child{display:block;font-weight:700}
+ .stack td:first-child::before{display:none}
+ .stack td.lean{display:block}
+ .stack td.lean::before{display:block;width:auto}
+ #detfig text{font-size:19.5px}#detfig text.cap{font-size:17px}
+ pre{font-size:12.5px;padding:12px}
+}
+@media(prefers-reduced-motion:no-preference){html{scroll-behavior:smooth}}
+</style>
+</head>
+<body>
+
+<header class="band top"><div class="wrap">
+  <div>
+    <h1>Lightbox design notes</h1>
+    <p class="lede">Lightbox is a tablet puzzle game about steering real light through mirrors, lenses, prisms and polarizers inside a wooden box. These notes hold the physics, pieces, detectors, puzzles, look and open questions behind it.</p>
+  </div>
+  <div class="go">
+    <a class="cta" href="https://claude.ai/artifact/NHe8nMmxisShkr16h4LQXA" target="_blank" rel="noopener">Play the game<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M7 4h9v9M16 4 5 15" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></a>
+    <small>Opens the game, a separate page. Its 3D build is in progress.</small>
+  </div>
+</div></header>
+
+<nav class="nav" aria-label="Sections"><div class="links">
+  <a href="#physics">What the physics says</a><a href="#pieces">Pieces</a><a href="#detectors">Detectors</a><a href="#modulation">Modulated light</a><a href="#solver">Beam solver</a><a href="#render">3D look</a><a href="#puzzles">Puzzles</a><a href="#touch">Touch and motion</a><a href="#art">Art direction</a><a href="#prompts">Gemini prompts</a><a href="#questions">Open questions</a><a href="#plan">Build plan</a>
+</div></nav>
+
+<main>
+<section class="band doc" id="physics"><div class="wrap">
+  <h2>Two of the starting ideas need adjusting, and both get more interesting</h2>
+  <div class="two">
+    <div>
+      <h3>A block before or after the lens removes the same rays</h3>
+      <p>For a perfect lens, a block before it and a block after it remove the same set of rays, so both give “two wedges”. Three things do change, and they make good puzzles:</p>
+      <ul>
+        <li><b>Size at the block.</b> The beam is a different width at each spot, so the same block takes a different share of it. The Sandbox shows this: same block, same lens, different gap.</li>
+        <li><b>Flip at the focus.</b> A converging beam crosses over at the focus. Cut the top half before the focus and the bottom goes dark after it. Level 5 is built on this.</li>
+        <li><b>The waist.</b> At the focus the whole beam squeezes through a point. A tiny block there kills it; a slit there passes it and stops everything aimed elsewhere (a spatial filter).</li>
+      </ul>
+    </div>
+    <div>
+      <h3>A flat glass slab shifts a beam but doesn’t resize it</h3>
+      <p>A slab with parallel faces doesn’t change a parallel beam’s width or direction. It <b>shifts the beam sideways</b> by <code>d = t·sin(θ−θt)/cos θt</code> and loses a few percent to reflection at each face: about 4% at normal incidence, more at grazing angles, and more for s than for p light. Inside the glass the beam really is a different width.</p>
+      <p>To change width with flat glass, use a <b>wedge or prism pair</b>: refraction at a tilted face stretches the beam one way (anamorphic expansion). In a 2D world width is the only dimension, so a prism pair is a lens-free beam expander. Good late-game piece.</p>
+      <p>On a converging beam a slab moves the focus further away by about <code>t(1 − 1/n)</code>. That’s a real tool for “the focus lands just short of the slit” puzzles.</p>
+    </div>
+  </div>
+</div></section>
+
+<section class="band doc" id="pieces"><div class="wrap">
+  <h2>Pieces: each one does one clear thing to the light</h2>
+  <p>Every piece changes direction, power, colour, polarization, width or timing. Puzzles are interesting when one piece does two of these at once, like a glass slab that both reflects and polarizes at Brewster’s angle.</p>
+  <div class="scroll"><table class="stack">
+      <thead><tr><th scope="col">Piece</th><th scope="col">What it does</th><th scope="col">Solver model</th><th scope="col">Puzzle role</th></tr></thead>
+      <tbody>
+      <tr><td data-l="Piece"><b>Mirror</b></td><td data-l="What it does">Reflects. Brass-backed, one silvered face in the full game.</td><td data-l="Solver model">Reflection, 95% kept, flips handedness of polarization.</td><td data-l="Puzzle role">Routing, periscopes, folding long paths into a small box.</td></tr>
+      <tr><td data-l="Piece"><b>Beam splitter</b></td><td data-l="What it does">Half reflects, half passes.</td><td data-l="Solver model">Thin element with R&nbsp;=&nbsp;0.5.</td><td data-l="Puzzle role">One source to two detectors; combining two beams.</td></tr>
+      <tr><td data-l="Piece"><b>Dichroic mirror</b></td><td data-l="What it does">Reflects some colours, passes others.</td><td data-l="Solver model">Per-band R and T.</td><td data-l="Puzzle role">Combining red and green into yellow; separating white without a prism.</td></tr>
+      <tr><td data-l="Piece"><b>Convex lens</b></td><td data-l="What it does">Focuses a parallel beam to a point, then it spreads.</td><td data-l="Solver model">Two exact circular faces, real index. Focal length about R/(2(n−1)).</td><td data-l="Puzzle role">Focus, crossing over, beam expanders, the waist.</td></tr>
+      <tr><td data-l="Piece"><b>Concave lens</b></td><td data-l="What it does">Spreads a beam as if from a point behind it.</td><td data-l="Solver model">Two concave arcs.</td><td data-l="Puzzle role">Fans to cover wide detectors; short (Galilean) expanders.</td></tr>
+      <tr><td data-l="Piece"><b>Prism (flint)</b></td><td data-l="What it does">Bends and fans white light into colours.</td><td data-l="Solver model">Cauchy dispersion, exaggerated about 7×.</td><td data-l="Puzzle role">Colour sorting; turns by two angles at once.</td></tr>
+      <tr><td data-l="Piece"><b>Right-angle prism</b></td><td data-l="What it does">Sends light back the way it came, with no mirror.</td><td data-l="Solver model">Total internal reflection with its phase shift.</td><td data-l="Puzzle role">Retro-reflecting; polarization tricks from the TIR phase.</td></tr>
+      <tr><td data-l="Piece"><b>Glass slab</b></td><td data-l="What it does">Shifts a beam sideways and reflects a few percent.</td><td data-l="Solver model">Fresnel at both faces; Brewster angle gives pure s light.</td><td data-l="Puzzle role">Weak pick-off beams, sideways shifts, polarizing by reflection.</td></tr>
+      <tr><td data-l="Piece"><b>Block</b></td><td data-l="What it does">Stops light.</td><td data-l="Solver model">Absorbing polygon.</td><td data-l="Puzzle role">Cutting halves of beams, choppers on turntables.</td></tr>
+      <tr><td data-l="Piece"><b>Slit and pinhole plate</b></td><td data-l="What it does">Lets a narrow part through.</td><td data-l="Solver model">Absorber with a gap; wave pass on screens beyond.</td><td data-l="Puzzle role">Spatial filters at a focus; diffraction chapter.</td></tr>
+      <tr><td data-l="Piece"><b>Colour filter</b></td><td data-l="What it does">Passes one band.</td><td data-l="Solver model">Per-band transmission.</td><td data-l="Puzzle role">Colour goals; inversion puzzles with lenses.</td></tr>
+      <tr><td data-l="Piece"><b>Polarizer</b></td><td data-l="What it does">Passes one direction of polarization.</td><td data-l="Solver model">Ideal linear polarizer (Mueller); Malus’s law.</td><td data-l="Puzzle role">Intensity control, crossed polarizers, the third-polarizer trick, picking a rhythm out of a polarization swing.</td></tr>
+      <tr><td data-l="Piece"><b>Half-wave plate</b></td><td data-l="What it does">Rotates polarization by twice its axis angle, losing nothing.</td><td data-l="Solver model">Retarder Mueller matrix.</td><td data-l="Puzzle role">The bright solution to polarizer puzzles; three-star finishes.</td></tr>
+      <tr><td data-l="Piece"><b>Quarter-wave plate</b></td><td data-l="What it does">Turns linear light circular.</td><td data-l="Solver model">Retarder, 90° phase.</td><td data-l="Puzzle role">Circular-polarization detectors; isolator puzzles.</td></tr>
+      <tr><td data-l="Piece"><b>Turntable inset</b></td><td data-l="What it does">Spins anything placed on it, at constant speed.</td><td data-l="Solver model">Re-solved 4 times per detector reading (8 times a frame) while it spins.</td><td data-l="Puzzle role">Lighthouses, choppers, scanners, timing goals.</td></tr>
+      <tr><td data-l="Piece"><b>Laser slot</b></td><td data-l="What it does">Source in the wall: colour, width, polarization, and an optional pattern in time.</td><td data-l="Solver model">17–81 rays per band.</td><td data-l="Puzzle role">Fixed by the level; sets the problem.</td></tr>
+      <tr><td data-l="Piece"><b>Modulated laser</b></td><td data-l="What it does">Brightness, colour or polarization follows a waveform: sine, square, triangle, saw, pulse or bit pattern. The whole beam changes at once. A badge by the slot shows the pattern.</td><td data-l="Solver model">The laser’s Stokes vector is a function of time, applied through each ray’s matrix at the current moment, so a changing pattern needs no re-solve.</td><td data-l="Puzzle role">Rhythm and steady-light goals; sorting a colour sequence by place.</td></tr>
+      <tr><td data-l="Piece"><b>Clocked gate (proposed)</b></td><td data-l="What it does">A Pockels-cell shutter that opens during a chosen window of each cycle.</td><td data-l="Solver model">Transmission that depends on the box’s clock.</td><td data-l="Puzzle role">Picking one colour step from a sequence; cutting pulses.</td></tr>
+      </tbody>
+    </table></div>
+</div></section>
+
+<section class="band doc" id="detectors"><div class="wrap">
+  <h2>Detectors: one dial per condition, and a live scope of what arrives</h2>
+  <div class="two">
+    <figure class="fig" id="detfig">
+      <svg viewBox="0 0 520 330" role="img" aria-labelledby="dettitle">
+ <title id="dettitle">Detector with spec plate: colour jewel, polarization disc, intensity gauge, width calipers and a live scrolling timing scope</title>
+ <defs><linearGradient id="br" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#e8c272"/><stop offset=".5" stop-color="#9a7232"/><stop offset="1" stop-color="#d8af5e"/></linearGradient>
+ <radialGradient id="bulb"><stop offset="0" stop-color="#fffbe0"/><stop offset=".5" stop-color="#ffe08a"/><stop offset="1" stop-color="#ffb84a" stop-opacity="0"/></radialGradient>
+ <linearGradient id="beam" x1="0" x2="1"><stop offset="0" stop-color="#ff4a3a" stop-opacity="0"/><stop offset="1" stop-color="#ff6a55"/></linearGradient>
+ <radialGradient id="scp" cx=".5" cy=".45" r=".7"><stop offset="0" stop-color="#1d4a2a"/><stop offset="1" stop-color="#07170c"/></radialGradient>
+ <clipPath id="scr"><rect x="191" y="209" width="104" height="42" rx="7"/></clipPath></defs>
+ <rect width="520" height="330" fill="#24170e"/>
+ <rect x="0" y="146" width="150" height="10" fill="url(#beam)"/><rect x="0" y="149" width="150" height="4" fill="#ffd8cc" opacity=".8"/>
+ <circle cx="235" cy="58" r="40" fill="url(#bulb)"/><circle cx="235" cy="58" r="12" fill="#fff6d0"/><rect x="226" y="68" width="18" height="16" fill="#9a7232"/>
+ <rect x="150" y="84" width="170" height="190" rx="8" fill="url(#br)"/>
+ <rect x="150" y="116" width="10" height="70" fill="#0d0907"/><rect x="150" y="140" width="10" height="22" fill="#ffe6dc" opacity=".8"/>
+ <rect x="182" y="102" width="122" height="160" rx="6" fill="#1a110a" stroke="#6b4a22"/>
+ <circle cx="212" cy="132" r="15" fill="none" stroke="#8fe6a8" stroke-width="2.5"/><circle cx="212" cy="132" r="10" fill="#ff4a3a"/>
+ <circle cx="274" cy="132" r="15" fill="none" stroke="#8fe6a8" stroke-width="2.5"/><path d="M274 120 V144" stroke="#eee" stroke-width="3"/>
+ <circle cx="212" cy="180" r="15" fill="none" stroke="#7a6040" stroke-width="2.5"/><path d="M200 184 A12 12 0 0 1 224 184" fill="none" stroke="#555" stroke-width="5"/><path d="M206 179 A9 9 0 0 1 214 175" fill="none" stroke="#8fe6a8" stroke-width="5"/><path d="M212 184 L203 177" stroke="#fff" stroke-width="2"/>
+ <circle cx="274" cy="180" r="15" fill="none" stroke="#8fe6a8" stroke-width="2.5"/><path d="M266 172 V188 M282 172 V188 M266 180 H282" stroke="#eee" stroke-width="2"/>
+ <rect x="191" y="209" width="104" height="42" rx="7" fill="url(#scp)"/>
+ <g clip-path="url(#scr)">
+  <path d="M219 209 V251 M243 209 V251 M267 209 V251 M191 230 H295" stroke="#2f6a40" stroke-width=".8"/>
+  <path d="M193 240 H201 V220 H213 V240 H225 V220 H237 V240 H249 V220 H261 V240 H273 V220 H285 V240 H293" fill="none" stroke="#c9f5d4" stroke-opacity=".6" stroke-width="1.5" stroke-dasharray="3 2"/>
+  <path d="M193 242 H202 V222 H214 V242 H226 V222 H238 V242 H250 V222 H262 V242 H274 V222 H286 V242 H289" fill="none" stroke="#ff8a70" stroke-width="1.9"/>
+  <circle cx="289" cy="242" r="2.6" fill="#ffe0d6"/>
+ </g>
+ <rect x="191" y="209" width="104" height="42" rx="7" fill="none" stroke="#8fe6a8" stroke-width="2.5"/>
+ <g font-family="Archivo, sans-serif" font-size="15" fill="#f5ece1">
+  <text x="345" y="62">Lit bulb: all met</text>
+  <text x="345" y="122">Colour jewel</text><text x="345" y="142">Polarization disc</text>
+  <text x="345" y="176">Intensity gauge</text><text x="345" y="196">Width calipers</text>
+  <text x="345" y="226">Timing scope:</text><text x="345" y="246">live, last 4 s</text>
+  <text x="16" y="132">beam in</text></g>
+ <g stroke="#b88a3e" stroke-width="1"><path d="M340 58 H262"/><path d="M340 118 H304"/><path d="M340 172 H304"/><path d="M340 230 H296"/></g>
+ <text class="cap" x="16" y="306" font-family="Archivo, sans-serif" font-size="14" fill="#cdb9a3">Green ring = condition met. Here the intensity is still too low.</text>
+</svg>
+      <figcaption class="small">On the scope, the bright line is the light arriving over the last 4 s, newest at the right. The dim dashed line is the target.</figcaption>
+    </figure>
+    <div>
+      <p class="lead">Each detector is a brass housing set into the wall with a glass aperture and a plate of dials, one per condition, up to five. The plate is the detector’s top face, where the camera sees it. Each dial lights on its own when its condition is met, so the player can tell <i>which</i> property is wrong.</p>
+      <ul>
+        <li><b>Colour:</b> a coloured glass jewel. White means all three bands; a split jewel means “two colours”.</li>
+        <li><b>Polarization:</b> a small disc with an etched line, seen as if looking down the beam. Vertical line means s (upright). A spiral means circular.</li>
+        <li><b>Intensity:</b> a needle gauge with a green target band, for example 20–40%. The needle shows the live reading.</li>
+        <li><b>Beam width:</b> caliper jaws set to the allowed range. The beam’s footprint lights up between them.</li>
+        <li><b>Timing:</b> a small green oscilloscope screen showing what the detector is actually receiving, live. The last ~4 s scroll from right to left, one bright trace per colour band, lettered R, G or B. The target pattern is a dim reference line behind them. A ring around the screen fills while the goal holds. Goals tied to the box’s clock add a two-hand clock dial (target and measured phase). A pulse-rate goal is a needle gauge, never a blinking lamp.</li>
+      </ul>
+      <p>When every dial is lit, a filament bulb on top glows steadily and a chime plays. “Dark” detectors (must get no light) have a black jewel and a crossed-out lamp. The readout panel shows a larger copy of each scope. <a href="#modulation">Modulated light</a> covers how timing goals are judged.</p>
+      <p class="small note">Why the scope scrolls: an earlier design folded the light at the target period, so a matching rhythm stood still. In testing, those still lines never seemed to change and confused the player.</p>
+    </div>
+  </div>
+</div></section>
+
+<section class="band doc" id="modulation"><div class="wrap">
+  <h2>Modulated light: a laser’s pattern shows on the whole beam at once</h2>
+  <p class="lead">A laser slot can vary its light over time. Light crosses the box in a few nanoseconds, so a modulated beam changes along its whole length at the same moment, and every detector it reaches sees the change then too. Detectors can ask for a rhythm or for steady light. Levels 7–11 are built on this.</p>
+  <div class="two">
+    <div>
+      <h3>A laser can vary its brightness, colour or polarization</h3>
+      <ul>
+        <li><b>Intensity:</b> brightness follows a waveform, from dark to full, or from 1 − depth to full.</li>
+        <li><b>Colour:</b> steps through a list such as red, green, blue, off. A smooth hue sweep is in the model too, but it looks pastel where beams blend.</li>
+        <li><b>Polarization:</b> the angle is a0 + span × waveform. A saw with a 180° span turns it steadily (Level 9); a sine with a 45° span swings it back and forth (Level 11). Nobody can see either until a polarizer turns it into brightness.</li>
+      </ul>
+      <p>Waveforms are sine, square, triangle, saw, pulse and bit pattern, each with a frequency, a duty (share of time on, for square and pulse), a phase (offset as a share of a cycle) and a depth. A laser with a pattern shows a small badge by its wall slot: the waveform, a dot that runs along it, and the rate.</p>
+      <h3 class="sub">Light is instant: no travel time, no path delays</h3>
+      <p>When a laser steps from red to green, the whole beam turns green at once, from the slot to every detector. When a piece moves, every path snaps to its new shape and shows the laser’s current state. The picture and the detectors always show the same moment.</p>
+      <p>So path length carries no timing. Two copies of one beam stay in step however long one copy’s detour is, and rejoining them never changes a rhythm. Opposite phases come from separate lasers (Steady hands). New rates come from polarizers (Spinning polarization, Two angles) and turntables (Lighthouse).</p>
+    </div>
+    <div>
+      <h3>Timing goals and the live scope</h3>
+      <p>A detector can ask for a <b>rhythm</b> (waveform, rate, duty and, if wanted, phase against the box’s clock), for <b>steady</b> light (flicker depth at most 10%) or for a <b>pulse rate</b>. Each timing goal gets a small green scope that scrolls the last ~4 s of light the detector is receiving: one bright trace per colour band, lettered R, G or B, over the target pattern as a dim reference line. For rhythm goals the reference is drawn at the phase that fits the live light best, so a match lies on top of it. Brightness and letters tell the lines apart, not colour alone. A ring fills while the goal holds; sync goals add a clock dial.</p>
+      <h3 class="sub">How a match is judged</h3>
+      <ol>
+        <li>After any change, judge only readings taken since the change, over a window of 3 target periods, kept between 2 and 6 s.</li>
+        <li>Apply a 3-sample median filter. Take lo and hi as the 5th and 95th percentiles; flicker depth m = (hi − lo)/(hi + lo).</li>
+        <li><b>Steady</b> passes at m ≤ 0.10 with enough light and fails above 0.15.</li>
+        <li><b>Rhythm</b> needs m ≥ 0.5 (fails below 0.4). Fold the samples into 48 phase bins at trial rates from 0.8 to 1.2× the target, in 0.5% steps. The rate whose folded profile varies most wins; it passes within ±5% of the target and fails beyond ±8%.</li>
+        <li><b>Shape:</b> correlate the folded profile with the target at every shift: pass at r ≥ 0.92, fail below 0.85. Sine and triangle correlate at 0.99, so they never mark different goals. Edge sharpness (the share of bins between 25% and 75% of the swing: about 0.33 for a sine, about 0 for a square) and duty (the share above the midpoint, ±0.08; fail beyond ±0.12) must match too. Duty goals use only 10, 25, 50 or 75%.</li>
+        <li><b>Fidelity</b> (added in the 2D prototype): the folded profile must explain at least 80% of the signal’s variance, and fails below 70%. Without it, a 1 Hz square plus a 2 Hz square passes as a 2 Hz square, because folding at 2 Hz averages the 1 Hz part away.</li>
+        <li><b>Sync</b> goals fold against the box’s clock with no free shift: pass within ±0.1 cycle, fail beyond ±0.15. The judge supports them; no level uses one yet.</li>
+        <li>Judge ten times a second. A goal becomes met once it has passed for max(1.5 s, 2 periods), and unmet only after failing for 0.5 s. Between the pass and fail thresholds nothing changes, so a goal never flickers between the two.</li>
+      </ol>
+      <p class="small">Folding is how the judge measures rate and shape. The scope itself always scrolls.</p>
+    </div>
+  </div>
+  <h3 class="sub">Flashing safety: the whole beam changes together, so keep the large glow slow</h3>
+  <div class="two">
+    <div>
+      <p>Flashing light can trigger seizures in people with photosensitive epilepsy. The risk is highest from about 3 to 30 flashes a second, with saturated red, and when the flashing fills a large part of the view.</p>
+      <p>Because light is instant, the area that changes at once is the full beam plus its glow. A thin beam core is still a small area. The risk is in bloom, floor spill, many beams switching in step, and bright spots on large surfaces. So:</p>
+      <ul>
+        <li>Rhythms run at 3 Hz or less. Rhythms read by eye are 0.4–2.5 Hz; colour-order goals are 2 Hz or less.</li>
+        <li>Colour steps come at most 3 a second. Traffic light steps three times a second, so each colour comes back at 0.75 Hz.</li>
+        <li>The Sandbox caps patterns at 2.5 cycles, 3 colour steps or 5 bits a second, and no preset alternates red and blue.</li>
+        <li>Bloom, floor spill and hit glows follow each beam’s intensity averaged over about 0.5–1 s. Only the thin beam cores carry the live pattern; the large soft light never pulses.</li>
+        <li>Red stays under R/(R + G + B) = 0.8, the limit for saturated red. Red beams are drawn at about 0.67.</li>
+        <li>Readouts are needles and scrolling traces, not blinking lamps. Solving lights a steady bulb, and nothing flashes the full screen.</li>
+        <li><b>Reduce flashing</b> (on by default when the system asks for reduced motion) draws each beam at its average brightness, so beams stop pulsing, and desaturates red further. The scopes still show the pattern.</li>
+      </ul>
+    </div>
+    <div>
+      <p><b>What remains, honestly.</b> With Reduce flashing off, a beam’s core switches fully on and off along its whole length. Several beams from one laser through splitters switch in step and add up to a larger area. Bright spots where beams land on large surfaces still vary. A fast turntable sweep crosses the view several times a second and isn’t rate-limited. Zoom changes how much of the view a beam fills, and nothing checks the flashing area at runtime yet. Before release, test captured gameplay with the Harding FPA analyser or the free PEAT tool, at the largest zoom.</p>
+      <p class="small">Sources: <a href="https://www.w3.org/WAI/WCAG22/Understanding/three-flashes-or-below-threshold.html" rel="noopener">WCAG 2.2, success criterion 2.3.1</a>: no more than 3 flashes in any second, or a flashing area under 0.006 sr (25% of a 10° field: about 341 × 256 px on a 1024 × 768 screen, or a 100 CSS px square on a tablet held at 25 cm). <a href="https://www.ofcom.org.uk/__data/assets/pdf_file/0021/16248/gn_flash.pdf" rel="noopener">Ofcom guidance on flashing images</a>. <a href="https://www.itu.int/dms_pubrec/itu-r/rec/bt/R-REC-BT.1702-3-202311-I!!PDF-E.pdf" rel="noopener">ITU-R BT.1702</a>. <a href="https://learn.microsoft.com/en-us/gaming/accessibility/xbox-accessibility-guidelines/118" rel="noopener">Xbox Accessibility Guideline 118</a>. <a href="https://gameaccessibilityguidelines.com/avoid-flickering-images-and-repetitive-patterns/" rel="noopener">Game Accessibility Guidelines: flickering images</a>.</p>
+    </div>
+  </div>
+</div></section>
+
+<section class="band doc" id="solver"><div class="wrap">
+  <h2>The solver: beams as bundles of rays, exact at every surface</h2>
+  <div class="two">
+    <div>
+      <p>The 2D prototype runs on this solver, and the 3D game draws its beams from the same tubes. It is plain geometric optics with exact surfaces, Fresnel equations and Mueller polarization, and it re-solves the whole board in about a millisecond.</p>
+      <ul>
+        <li><b>A beam is a fan of rays.</b> A laser of width <i>w</i> is 17–81 parallel rays per colour band (red 650, green 530, blue 450 nm). Each pair of neighbouring rays bounds a <b>tube</b> that carries a fixed share of power.</li>
+        <li><b>Brightness is power ÷ tube width.</b> When the tube narrows (focus, caustic, beam squeezed in glass), it gets brighter; when it spreads, it dims. Energy is conserved by construction. Along a straight segment the tube width changes linearly, so the focus position is exact, not sampled.</li>
+        <li><b>Surfaces are exact.</b> Pieces are straight segments and circular arcs (lens faces) with analytic intersection and normals. No meshes, so no faceting at lens edges.</li>
+        <li><b>Polarization is free in 2D.</b> Every surface normal lies in the board plane, so “s” (upright, at right angles to the board) and “p” (in the board plane) are the same at every surface. Every interaction is a 4×4 Mueller matrix in that fixed frame, with no frame rotations, ever. Each ray carries the product of its matrices, not a Stokes vector: the laser’s Stokes vector [I, Q, U, V] is applied only when light is read, so a laser whose polarization turns over time needs no re-solve.</li>
+        <li><b>Beam groups split where rays disagree.</b> Trace all rays of a group to their first hit, cut the group into runs that hit the same surface, and send each run on as a reflected group and a transmitted group. Tubes that straddle an edge are dropped. Later: bisect them to sharpen shadow edges.</li>
+        <li><b>Pruning.</b> Drop groups that could carry under 0.2% of a source’s power in any of its states (the matrix’s top row against the source’s possible Stokes vectors, so a modulated beam isn’t dropped while it happens to be dark), and stop at 30 interactions. 4% ghost reflections from lenses still show, faintly, as they do in real life.</li>
+        <li><b>Detectors integrate</b> the tubes landing on their aperture. Each hit keeps its source, colour band and full matrix, so a reading at any moment is a handful of matrix-vector products: power per band, Stokes vector (angle and degree of polarization) and footprint width. Goals on brightness use each laser’s exact cycle average. A ring buffer keeps 6 s of readings at 120 a second for the timing judge and the scope.</li>
+        <li><b>Time.</b> Paths are steady state and light is instant. When a piece moves, every path snaps to its new shape, and each laser’s current state reaches every point of its beam at the same moment. A still board is solved once. While a turntable spins, the board is re-solved 4 times per detector reading (8 times a frame at 60 fps) and the results averaged, so a fast sweep can’t slip between readings.</li>
+      </ul>
+    </div>
+    <div>
+      <h3>At each glass surface</h3>
+<pre><code>cos θi = −d·n           (n faces the incoming ray)
+η = n1/n2,  k = 1 − η²(1 − cos²θi)
+k &lt; 0  → total internal reflection,
+         phase δ = δp − δs added to U,V
+refract: t = η d + (η cos θi − √k) n
+rs = (n1 cosθi − n2 cosθt)/(n1 cosθi + n2 cosθt)
+rp = (n2 cosθi − n1 cosθt)/(n2 cosθi + n1 cosθt)
+Rs=rs², Rp=rp², Ts=1−Rs, Tp=1−Rp
+reflected Stokes:
+  I' = ½[(Rs+Rp)I + (Rs−Rp)Q]
+  Q' = ½[(Rs−Rp)I + (Rs+Rp)Q]
+  U',V' = rs·rp·(U,V)
+transmitted: same with Ts,Tp and √(Ts·Tp)
+glass index: n(λ) = A + B/λ²   (Cauchy)</code></pre>
+      <h3>The solver passes its physics checks</h3>
+      <div class="scroll"><table class="stack">
+      <thead><tr><th scope="col">Check</th><th scope="col">Expected</th><th scope="col">Got</th></tr></thead>
+      <tbody>
+      <tr><td data-l="Check">Both faces of a slab near normal incidence (n&nbsp;=&nbsp;1.5)</td><td data-l="Expected">7.7%</td><td data-l="Got" class="got">7.7%</td></tr>
+      <tr><td data-l="Check">Reflection at Brewster’s angle from unpolarized light</td><td data-l="Expected">100% s-polarized</td><td data-l="Got" class="got">100% polarized at 0°</td></tr>
+      <tr><td data-l="Check">Total internal reflection at 45°</td><td data-l="Expected">n&nbsp;=&nbsp;1.5 reflects; n&nbsp;=&nbsp;1.35 leaks</td><td data-l="Got" class="got">92% vs 17% arrives</td></tr>
+      <tr><td data-l="Check">Three polarizers (0°, 45°, 90°)</td><td data-l="Expected">25%</td><td data-l="Got" class="got">25%</td></tr>
+      <tr><td data-l="Check">Lens focus, R&nbsp;=&nbsp;150, t&nbsp;=&nbsp;16, n&nbsp;=&nbsp;1.5</td><td data-l="Expected">≈&nbsp;153&nbsp;mm (thick lens)</td><td data-l="Got" class="got">155&nbsp;mm</td></tr>
+      <tr><td data-l="Check">Energy after a slab at 45°</td><td data-l="Expected">100%</td><td data-l="Got" class="got">100%</td></tr>
+      <tr><td data-l="Check">Polarization turning 180°/s through a polarizer</td><td data-l="Expected">1&nbsp;Hz sine, mean 50%</td><td data-l="Got" class="got">1&nbsp;Hz, sine match 100%, mean 50%</td></tr>
+      <tr><td data-l="Check">Two equal 1&nbsp;Hz sines in anti-phase via a 50% splitter</td><td data-l="Expected">steady</td><td data-l="Got" class="got">flicker depth 0.0% (one alone 98%)</td></tr>
+      </tbody>
+    </table></div>
+      <p class="small">Measured by the 2D prototype’s solver.</p>
+    </div>
+  </div>
+  <h3 class="sub">Limits, and how to push past them</h3>
+  <ul>
+    <li><b>Infinite focus brightness.</b> A perfect focus has zero width. The 2D prototype sets a minimum tube width. The full game should use the diffraction-limited waist, <code>w₀ ≈ λf/(πw)</code>, scaled up so it is visible.</li>
+    <li><b>Diffraction and slits.</b> Rays can’t produce fringes. For slit levels, run a wave pass only on the detector or screen: add up the complex amplitudes from each slit (Huygens) along the screen. That is cheap, exact enough, and only needed where the player looks.</li>
+    <li><b>Overlapping glass.</b> The solver assumes air on one side of every glass face. Stop pieces from overlapping when they’re placed (they bump apart), which also feels physical.</li>
+    <li><b>Dispersion is exaggerated</b> (flint B = 0.03 µm², roughly 7× real flint) so prisms fan colours visibly across a 1 m box. Keep the same factor everywhere so players can build real intuition.</li>
+  </ul>
+</div></section>
+
+<section class="band doc" id="render"><div class="wrap">
+  <h2>3D look: a Three.js scene that draws the 2D solver’s beams as light</h2>
+  <p class="lead">Decided, and being built now. Physics stays 2D: beams travel at one height, about 12 mm above the floor of the box. The 3D game puts a perspective camera over real models of the pieces and turns the solver’s tubes into light.</p>
+  <div class="two">
+    <div>
+      <h3>Camera, pieces and materials</h3>
+      <ul>
+        <li><b>Camera:</b> perspective, looking about 60–65° down, so the whole floor shows. The near wall is low or cut away, so it hides nothing. A <b>Top view</b> toggle looks straight down for precise placement. The concept art’s lower angle stays for menus and level intros.</li>
+        <li><b>Pieces:</b> each one is a vertical extrusion of its exact 2D outline, so the model matches what the solver uses. Lenses are upright cylindrical lenses; prisms stand on a triangle; slabs are upright panes; filters, polarizers and wave plates are upright slides in brass frames; mirrors stand upright with brass backs. Nothing lies flat.</li>
+        <li><b>Detectors:</b> brass housings in the walls, with the spec dials on the top face, where the camera sees them, and a filament bulb that glows when every goal is met.</li>
+        <li><b>Glass:</b> MeshPhysicalMaterial with transmission, thickness and a slight tint per index (crown clear, flint faintly yellow). Beams inside glass come from the solver, not the shader, so they always agree.</li>
+      </ul>
+    </div>
+    <div>
+      <h3>Beams and light</h3>
+      <ul>
+        <li><b>Beam ribbons:</b> each solver tube becomes a thin vertical ribbon at beam height, brightness = power ÷ width, blended additively, so red, green and blue add up to white.</li>
+        <li><b>Halo:</b> a wider, soft ribbon around each core, so beams read as shafts of light in haze.</li>
+        <li><b>Floor spill:</b> the tubes drawn from above into a blurred light map that lights the wood. It gives coloured glow, and caustics under lenses for free, because brightness already follows tube width.</li>
+        <li><b>Hit glows:</b> a glow wherever a beam hits a surface, sized by the power absorbed or scattered.</li>
+        <li><b>Modulated beams:</b> every ribbon of a beam takes the laser’s current colour and brightness at once. Halo, floor spill and hit glows follow the 0.5–1 s average, so the large soft light never pulses (see <a href="#modulation">Flashing safety</a>).</li>
+        <li><b>Bloom and ACES tone mapping</b> last, plus a small glint when a detector lights.</li>
+        <li><b>Later:</b> wall caustics, where a beam or a prism’s fan meets a wall and splashes onto the wood as a soft streak, like the rainbow in the concept art; and a few slow dust motes in the haze.</li>
+      </ul>
+    </div>
+  </div>
+  <h3 class="sub">Stack and budget</h3>
+  <div class="two">
+    <p>Three.js r160 as ES modules from jsdelivr. The solver moves into a Web Worker if levels grow beyond ~50 pieces. The 2D canvas prototype, with additive blending and a cheap two-level bloom, is the reference image for the 3D version.</p>
+    <p>Budget on a mid-range tablet: solver under 2 ms with 3 bands × 60 rays × 30 surfaces and ~200 groups; beam drawing under 4 ms; full scene at 60 fps with 8 solves a frame while turntables spin. A modulated beam has one colour and brightness along its whole length at any moment, so a frame updates its colour, not its geometry.</p>
+  </div>
+</div></section>
+
+<section class="band doc" id="puzzles"><div class="wrap">
+  <h2>Puzzles: a few pieces, each doing double duty</h2>
+  <p>Rule of thumb: every level teaches one new effect and reuses one old one. The best levels have a tempting wrong answer that the physics punishes, like blocking the side you can see when the focus flips it. No puzzle depends on light’s travel time.</p>
+  <h3 class="sub">Levels 1–11 are the current level set</h3>
+  <div class="cards">
+    <article class="card"><h4>First light <span class="tag">Level 1</span></h4><dl><dt>Pieces</dt><dd>2 mirrors</dd><dt>Goal</dt><dd>Red beam over a wall into one detector.</dd><dt>Solution</dt><dd>Periscope: two mirrors at 45°.</dd><dt>Teaches</dt><dd>Drag, rotate, how beams look.</dd></dl></article>
+    <article class="card"><h4>Spectrum <span class="tag">Level 2</span></h4><dl><dt>Pieces</dt><dd>1 flint prism</dd><dt>Goal</dt><dd>One white beam; red, green and blue detectors.</dd><dt>Solution</dt><dd>Rotate the prism near minimum deviation so the fan lands on all three.</dd><dt>Teaches</dt><dd>Dispersion; a prism turns light by about 55° here.</dd></dl></article>
+    <article class="card"><h4>Brewster’s gate <span class="tag">Level 3</span></h4><dl><dt>Pieces</dt><dd>1 glass slab</dd><dt>Goal</dt><dd>Pure upright polarization, no polarizer given.</dd><dt>Solution</dt><dd>Reflect off the slab at 56.3° (tan θ = n). Both face reflections are pure s.</dd><dt>Teaches</dt><dd>Reflection polarizes. The angle readout matters.</dd></dl></article>
+    <article class="card"><h4>Third polarizer <span class="tag">Level 4</span></h4><dl><dt>Pieces</dt><dd>1 polarizer</dd><dt>Goal</dt><dd>Light through two crossed polarizers.</dd><dt>Solution</dt><dd>Insert it at 45° between them: ½ × ½ = 25%.</dd><dt>Teaches</dt><dd>Adding a filter can add light. Star: use a half-wave plate for 100%.</dd></dl></article>
+    <article class="card"><h4>Crossing point <span class="tag">Level 5</span></h4><dl><dt>Pieces</dt><dd>red filter, green filter</dd><dt>Goal</dt><dd>Upper detector red, lower green; filters only allowed before the focus.</dd><dt>Solution</dt><dd>Put red over the bottom half and green over the top: the beam flips at the focus.</dd><dt>Teaches</dt><dd>Images invert through a focus.</dd></dl></article>
+    <article class="card"><h4>Lighthouse <span class="tag">Level 6</span></h4><dl><dt>Pieces</dt><dd>mirror on a turntable</dd><dt>Goal</dt><dd>Pulse 1–4 times per second.</dd><dt>Solution</dt><dd>Mirror on the table, flick to about 0.5–2 turns/s (two pulses per turn).</dd><dt>Teaches</dt><dd>Turntables, timing goals, reflection doubles angles.</dd></dl></article>
+    <article class="card"><h4>Metronome <span class="tag">Level 7</span></h4><dl><dt>Pieces</dt><dd>2 mirrors</dd><dt>Goal</dt><dd>Two red lasers pulse at 1&nbsp;Hz and 2&nbsp;Hz. Detector M wants a 2&nbsp;Hz square.</dd><dt>Solution</dt><dd>One mirror at 45° where the beams cross sends only the 2&nbsp;Hz laser into M. Mixing in the 1&nbsp;Hz beam spoils the rhythm.</dd><dt>Teaches</dt><dd>Rhythm goals and the scope; picking the right source.</dd></dl></article>
+    <article class="card"><h4>Traffic light <span class="tag">Level 8</span></h4><dl><dt>Pieces</dt><dd>1 flint prism</dd><dt>Goal</dt><dd>One laser steps red, green, blue, off, three steps a second. Each detector wants its colour as a pulse a quarter of the time.</dd><dt>Solution</dt><dd>Place the prism as in Spectrum, so the fan lands on R, G and B.</dd><dt>Teaches</dt><dd>A prism turns a sequence in time into a sequence of places.</dd></dl></article>
+    <article class="card"><h4>Spinning polarization <span class="tag">Level 9</span></h4><dl><dt>Pieces</dt><dd>polarizer, half-wave plate</dd><dt>Goal</dt><dd>Green light whose polarization turns 180° a second looks steady. Detector S wants a 1&nbsp;Hz sine, mean at least 30%.</dd><dt>Solution</dt><dd>Any polarizer in the beam: brightness follows cos² of the angle. The half-wave plate only shifts the turning and stays invisible.</dd><dt>Teaches</dt><dd>Polarization is invisible until analysed; Malus’s law in time.</dd></dl></article>
+    <article class="card"><h4>Steady hands <span class="tag">Level 10</span></h4><dl><dt>Pieces</dt><dd>beam splitter, mirror</dd><dt>Goal</dt><dd>Two red lasers swell once a second in opposite phase. Detector Q wants steady light.</dd><dt>Solution</dt><dd>Put the splitter where the beams cross, at −45°, to join them into one beam. Each laser fills the other’s gaps.</dd><dt>Teaches</dt><dd>Opposite rhythms add to steady light (intensities add; no interference).</dd></dl></article>
+    <article class="card"><h4>Two angles <span class="tag">Level 11</span></h4><dl><dt>Pieces</dt><dd>beam splitter, 2 polarizers</dd><dt>Goal</dt><dd>A green laser’s polarization swings ±45° around upright once a second. Detector A wants 1&nbsp;Hz; detector B wants 2&nbsp;Hz.</dd><dt>Solution</dt><dd>Split the beam. A polarizer at 45° brightens once a swing: 1&nbsp;Hz for A. A polarizer at 90° is dark when the swing passes upright and bright at both extremes: 2&nbsp;Hz for B. At 0° it also gives 2&nbsp;Hz, but only a shallow dip, a third deep, which fails the rhythm goal.</dd><dt>Teaches</dt><dd>The analyser’s angle picks the rhythm you see.</dd></dl></article>
+  </div>
+  <h3 class="sub">More puzzles for later chapters</h3>
+  <div class="cards">
+    <article class="card"><h4>The decoy filter</h4><dl><dt>Pieces</dt><dd>prism, red filter, mirror</dd><dt>Goal</dt><dd>Red detector and green detector from one white beam.</dd><dt>Solution</dt><dd>The filter can only feed one detector; the prism feeds both. The filter is a trap.</dd><dt>Teaches</dt><dd>Filters throw light away; prisms sort it.</dd></dl></article>
+    <article class="card"><h4>The waist</h4><dl><dt>Pieces</dt><dd>1 slit plate</dd><dt>Goal</dt><dd>Two lasers enter a lens at slightly different angles; the detector wants only one.</dd><dt>Solution</dt><dd>Place the slit at the focal plane where the wanted beam focuses.</dd><dt>Teaches</dt><dd>The focal plane sorts by direction (spatial filtering).</dd></dl></article>
+    <article class="card"><h4>Expander</h4><dl><dt>Pieces</dt><dd>convex f&nbsp;=&nbsp;75, convex f&nbsp;=&nbsp;150, concave f&nbsp;=&nbsp;−75</dd><dt>Goal</dt><dd>Width gauge wants 2× the beam width, and the box is short.</dd><dt>Solution</dt><dd>Keplerian (f1 + f2&nbsp;=&nbsp;225&nbsp;mm) won’t fit past the wall; Galilean (−75 + 150, 75&nbsp;mm apart) will.</dd><dt>Teaches</dt><dd>Magnification f2/f1; diverging lenses save space.</dd></dl></article>
+    <article class="card"><h4>Four percent</h4><dl><dt>Pieces</dt><dd>glass slab, mirror</dd><dt>Goal</dt><dd>Detector A wants 3–6%, detector B wants ≥ 85% of the same beam.</dd><dt>Solution</dt><dd>Slab near normal incidence: reflection feeds A, transmission feeds B.</dd><dt>Teaches</dt><dd>Fresnel reflection as a free beam splitter.</dd></dl></article>
+    <article class="card"><h4>No mirrors allowed</h4><dl><dt>Pieces</dt><dd>right-angle prism</dd><dt>Goal</dt><dd>Send the beam back to a detector next to the source.</dd><dt>Solution</dt><dd>Enter the long face; two total internal reflections send it back parallel.</dd><dt>Teaches</dt><dd>Total internal reflection beats silver.</dd></dl></article>
+    <article class="card"><h4>Chopper and steady</h4><dl><dt>Pieces</dt><dd>splitter, block, turntable</dd><dt>Goal</dt><dd>One detector wants 50% duty pulses, another wants steady light.</dd><dt>Solution</dt><dd>Split first; put the block on the turntable in only one branch.</dd><dt>Teaches</dt><dd>Order of pieces along a path.</dd></dl></article>
+    <article class="card"><h4>Yellow</h4><dl><dt>Pieces</dt><dd>dichroic mirror, beam splitter</dd><dt>Goal</dt><dd>Red and green lasers into one yellow detector, ≥ 70%.</dd><dt>Solution</dt><dd>The splitter gives yellow but only 50%; the dichroic combines with no loss.</dd><dt>Teaches</dt><dd>Additive colour; right tool versus nearly-right tool.</dd></dl></article>
+    <article class="card"><h4>Squeeze</h4><dl><dt>Pieces</dt><dd>2 prisms</dd><dt>Goal</dt><dd>Width gauge wants the beam 2.5× wider; no lenses.</dd><dt>Solution</dt><dd>Prism pair at grazing entry stretches the beam and cancels the turn.</dd><dt>Teaches</dt><dd>Anamorphic expansion: width changes at tilted faces.</dd></dl></article>
+    <article class="card"><h4>Circular</h4><dl><dt>Pieces</dt><dd>quarter-wave plate, or glass rhomb</dd><dt>Goal</dt><dd>Spiral-icon detector wants circular light.</dd><dt>Solution</dt><dd>λ/4 at 45° to the polarization, or two TIR bounces in a Fresnel rhomb.</dd><dt>Teaches</dt><dd>TIR adds a phase shift; light has handedness.</dd></dl></article>
+    <article class="card"><h4>Two slits</h4><dl><dt>Pieces</dt><dd>slit plates (0.5 and 1&nbsp;mm spacing)</dd><dt>Goal</dt><dd>Screen detector wants fringes 12&nbsp;mm apart.</dd><dt>Solution</dt><dd>Spacing = λL/d: choose the plate and the distance to the screen.</dd><dt>Teaches</dt><dd>Wave chapter: interference.</dd></dl></article>
+    <article class="card"><h4>Fill the gaps</h4><dl><dt>Pieces</dt><dd>beam splitter, mirror</dd><dt>Goal</dt><dd>Three lasers flash 1&nbsp;Hz squares: one 50% on, and two in anti-phase to it, 50% and 25% on. Detector wants steady light.</dd><dt>Solution</dt><dd>Join the two 50% squares; each fills the other’s gaps. The 25% laser leaves gaps, so it is the decoy.</dd><dt>Teaches</dt><dd>Opposite rhythms cancel flicker only when the duties fit exactly.</dd></dl></article>
+    <article class="card"><h4>Double time</h4><dl><dt>Pieces</dt><dd>beam splitter, mirror</dd><dt>Goal</dt><dd>Two lasers each send a 1&nbsp;Hz pulse, 25% on, in anti-phase. Detector wants a 2&nbsp;Hz square.</dd><dt>Solution</dt><dd>Join both beams: two pulses a second, each now half of the shorter cycle.</dd><dt>Teaches</dt><dd>Interleaving changes rate and duty together.</dd></dl></article>
+    <article class="card"><h4>Hidden message</h4><dl><dt>Pieces</dt><dd>quarter-wave plate, polarizer</dd><dt>Goal</dt><dd>The beam looks steady, but its circular polarization flips handedness in a bit pattern. Detector wants the pattern.</dd><dt>Solution</dt><dd>A quarter-wave plate turns left and right circular into crossed linear light; a polarizer then passes one and blocks the other.</dd><dt>Teaches</dt><dd>Handedness is real and invisible; two pieces together read it.</dd></dl></article>
+    <article class="card"><h4>Spin doctor</h4><dl><dt>Pieces</dt><dd>polarizer, half-wave plate, turntable</dd><dt>Goal</dt><dd>Upright polarized light. Detector wants 2&nbsp;Hz, and the turntable is set to half a turn a second.</dd><dt>Solution</dt><dd>A spinning polarizer gives 2× its turn rate (1&nbsp;Hz here); a spinning half-wave plate before a fixed polarizer gives 4× (2&nbsp;Hz).</dd><dt>Teaches</dt><dd>Angle doubling, twice over.</dd></dl></article>
+    <article class="card"><h4>Rainbow clock</h4><dl><dt>Pieces</dt><dd>beam splitters (50% and 33%)</dd><dt>Goal</dt><dd>Three lasers step red, green, blue, each a third of a cycle behind the last. Detector wants steady white.</dd><dt>Solution</dt><dd>Join all three into one beam. At every moment each laser shows a different colour, so the sum is white. Equal shares need the 50% splitter first and the 33% one last.</dd><dt>Teaches</dt><dd>Colours out of step add to a steady sum.</dd></dl></article>
+    <article class="card"><h4>Chopper</h4><dl><dt>Pieces</dt><dd>2 blocks, turntable</dd><dt>Goal</dt><dd>Steady beam. Detector wants a 2&nbsp;Hz square, and the turntable turns once a second.</dd><dt>Solution</dt><dd>Two blocks on opposite sides of the table: rate&nbsp;=&nbsp;turns per second × blades, and the block’s width sets the duty.</dd><dt>Teaches</dt><dd>How a chopper wheel works.</dd></dl></article>
+    <article class="card"><h4>Frozen lighthouse</h4><dl><dt>Pieces</dt><dd>mirror on a turntable</dd><dt>Goal</dt><dd>A laser flashes once a second at a mirror on a turntable. Detector wants every flash.</dd><dt>Solution</dt><dd>Spin at 1 turn a second (half that if both faces reflect), so the mirror is at the same angle at every flash, then nudge the phase so the frozen beam points at the detector.</dd><dt>Teaches</dt><dd>A strobe freezes motion when the rates match.</dd></dl></article>
+    <article class="card"><h4>Slow beats</h4><dl><dt>Pieces</dt><dd>beam splitter</dd><dt>Goal</dt><dd>Two lasers swell at 1.5&nbsp;Hz and 2&nbsp;Hz. Detector wants a pattern that repeats every 2&nbsp;s.</dd><dt>Solution</dt><dd>Join them into one beam. The mean stays steady, but the flicker fades in and out at 0.5&nbsp;Hz.</dd><dt>Teaches</dt><dd>Beats: two close rates make a slow envelope.</dd></dl></article>
+    <article class="card"><h4>Polarized AND</h4><dl><dt>Pieces</dt><dd>polarizer, beam splitter</dd><dt>Goal</dt><dd>Two lasers carry on/off patterns, one upright and one flat. Detector wants light only when both are on.</dd><dt>Solution</dt><dd>Join them through a polarizer at 45°, which passes half of each. The detector’s threshold sits above one input, so only both together reach it.</dd><dt>Teaches</dt><dd>Passive optics on incoherent light only add: AND and OR need a threshold, and XOR is impossible.</dd></dl></article>
+  </div>
+</div></section>
+
+<section class="band doc" id="touch"><div class="wrap">
+  <h2>Touch: large handles, fine control, and spinners that keep spinning</h2>
+  <div class="two">
+    <ul>
+      <li><b>Drag</b> a piece to move it. While dragging, the piece floats a finger-width above the touch point so the finger doesn’t hide it. A soft magnetic snap to a 5 mm grid stays on unless the player holds still.</li>
+      <li><b>Rotate</b> with the brass knob on the selection ring, or twist with two fingers anywhere on the board. Dragging the knob further from the centre gives finer control, like a long lever.</li>
+      <li><b>Nudge</b> buttons (±1°, ±0.1°) for the last bit of accuracy, since Brewster and prism levels need it.</li>
+      <li><b>Dials</b> on pieces (polarizer axis, wave plate axis) turn separately from the piece’s rotation, with clicks every 15° and free in between.</li>
+      <li><b>Long-press</b> a piece to see its card: name, index, focal length, and the angle the beam is hitting it at.</li>
+    </ul>
+    <ul>
+      <li><b>Turntables</b> are fixed insets in the floor. Pieces dropped on them ride along. Flick the rim to spin: on release it keeps the angular speed it had, with no friction. Tap to stop. Dragging slowly sets an exact angle.</li>
+      <li><b>Sliders</b> (later): a track in the floor with a carriage that oscillates once pushed. That gives scanning beams and timed openings.</li>
+      <li><b>Sealed zones</b> under glass covers block trivial fixes, like putting a filter right in front of a detector.</li>
+      <li><b>Undo</b> is a swipe from the left edge with three fingers, plus a button. Every move is undoable because the board state is tiny.</li>
+    </ul>
+  </div>
+</div></section>
+
+<section class="band doc" id="art"><div class="wrap">
+  <h2>Art direction: what the first concept images teach</h2>
+  <p>Three images made from the Gemini prompts. They get the materials right, and each one breaks a rule the game depends on. The prompts in the next section now include these notes.</p>
+  <div class="two art">
+    <img src="art/hero.jpg" width="1024" height="572" loading="lazy" alt="Concept image: an open walnut box on a table, with red, green and blue laser beams crossing between upright brass-framed mirrors and a small glass prism, and a rainbow on the far wall.">
+    <div>
+      <h3>Hero shot: right materials, wrong physics, camera too low for play</h3>
+      <ul>
+        <li><b>Keep:</b> walnut and brass, beams at one low height, round wall slots, upright framed mirrors on stands (they read better than thin strips) and the rainbow splashing onto the far wall. Wall caustics are on the render list.</li>
+        <li><b>Fix:</b> the beams ignore physics. They pass through mirrors, and white light carries on through the prism. Real solver output fixes this.</li>
+        <li><b>Gameplay:</b> at this tilt the near wall hides the front third of the floor. The play camera looks about 60–65° down over a low or cut-away near wall (see <a href="#render">3D look</a>). Keep this angle for menus and level intros.</li>
+      </ul>
+    </div>
+  </div>
+  <div class="two art">
+    <img src="art/detectors.jpg" width="1024" height="572" loading="lazy" alt="Concept image: six brass detectors with camera-lens apertures and filament bulbs on top; their dials (a red jewel, a polarization disc, gauges, calipers and a small lamp) sit on the front faces.">
+    <div>
+      <h3>Detectors: strong dials, but on the wrong face</h3>
+      <ul>
+        <li><b>Keep:</b> the camera-lens aperture says “light goes in here”, the bulb on top reads as solved, and one strong dial per detector reads instantly. Keep the literal calipers for width and the red jewel for colour.</li>
+        <li><b>Fix:</b> the dials sit on the front face, which faces into the box. The player’s camera sees the top, so the spec dials go on the top face.</li>
+        <li><b>Missing:</b> the timing dial. It should be a small green oscilloscope screen with a live scrolling trace, not a blinking lamp.</li>
+      </ul>
+    </div>
+  </div>
+  <div class="two art">
+    <img src="art/pieces.jpg" width="1024" height="572" loading="lazy" alt="Concept image: optical pieces laid out like a catalogue: a round magnifier lens, a concave lens in a brass clamp, prisms, a glass slab, a mirror, a cube beam splitter, a slit plate, a framed lens, a wooden cylinder, colour filters, a grey disc and a walnut turntable with a brass ring.">
+    <div>
+      <h3>Pieces: good materials, but many lie flat</h3>
+      <ul>
+        <li><b>Keep:</b> the material language, the cube beam splitter, the slit plate, filters in brass frames, and the turntable with its brass degree ring.</li>
+        <li><b>Fix:</b> many pieces lie flat: the round magnifier lens, the mirror, the slab, the filters and the polarizer disc. The physics is 2D in the board plane, so every piece must be its top-view outline extruded upward, as the 3D build now does. Lenses become upright glass bars with curved faces (the concave lens in its clamp is right), prisms stand on a triangular face, and filters are upright slides in stands. A round spherical lens implies 3D focusing the solver doesn’t do.</li>
+        <li><b>Fix:</b> the wooden cylinder is ambiguous. Make the block a flat-faced walnut block.</li>
+      </ul>
+    </div>
+  </div>
+</div></section>
+
+<section class="band doc" id="prompts"><div class="wrap">
+  <h2>Gemini prompts share one style anchor, so the images look like one game</h2>
+  <p>Each prompt ends with the same style anchor. Generate at 16:9 for scenes and 1:1 for sheets, and ask for no text in the image. Copy puts the whole prompt, anchor included, on the clipboard.</p>
+  <div class="cards">
+    <article class="prompt"><div class="ph"><h3 id="pr0">Hero shot, 16:9</h3><button type="button" class="cp" aria-describedby="pr0">Copy</button></div><p class="ptext">A three-quarter top-down view of an open shallow walnut wooden box on a dark table. Inside, thin red, green and blue laser beams cross the floor of the box at a constant low height, bouncing off small brass-framed mirrors and passing through a clear glass prism that fans a white beam into a rainbow. The beams cast coloured glow and caustics on the wood grain. Small brass detectors are set into the inner walls, one with a glowing bulb. Round slots in the walls are where the beams enter. Style: warm handcrafted walnut and brass, physically based rendering, beams like real lasers in light haze, additive colour so overlapping beams turn white, soft bloom, shallow depth of field, calm and premium, no text, no logos.</p><p class="cpmsg" role="status" aria-live="polite"></p></article>
+    <article class="prompt"><div class="ph"><h3 id="pr1">On a tablet, 16:9</h3><button type="button" class="cp" aria-describedby="pr1">Copy</button></div><p class="ptext">A pair of hands holding an iPad in landscape over a wooden desk. On screen is a 3D puzzle game: a walnut box seen steeply from above, glowing laser beams bending through upright glass lenses, a velvet-lined tray of optical pieces down the right edge, and a finger dragging a small upright mirror with a brass rotation knob. Soft window light. Style: warm handcrafted walnut and brass, physically based rendering, beams like real lasers in light haze, additive colour so overlapping beams turn white, soft bloom, shallow depth of field, calm and premium, no text, no logos.</p><p class="cpmsg" role="status" aria-live="polite"></p></article>
+    <article class="prompt"><div class="ph"><h3 id="pr2">Piece tray, 1:1</h3><button type="button" class="cp" aria-describedby="pr2">Copy</button></div><p class="ptext">A close-up of a wooden compartment tray lined with dark green velvet, holding optical puzzle pieces in fitted slots: a convex lens shaped as a short glass bar with two curved faces, a concave lens in a brass clamp, a flint glass prism with a faint yellow tint, a rectangular glass slab, two brass-backed mirrors, a grey polarizer slide in a brass frame with an engraved axis line, red, green and blue filter slides, and a flat-faced walnut blocking piece. Each slot has a small engraved brass plate. Style: warm handcrafted walnut and brass, physically based rendering, beams like real lasers in light haze, additive colour so overlapping beams turn white, soft bloom, shallow depth of field, calm and premium, no text, no logos.</p><p class="cpmsg" role="status" aria-live="polite"></p></article>
+    <article class="prompt"><div class="ph"><h3 id="pr3">Detector designs sheet, 1:1</h3><button type="button" class="cp" aria-describedby="pr3">Copy</button></div><p class="ptext">A product design sheet of six brass light detectors for a puzzle game, shown from the front on dark walnut. Each has a dark glass aperture and a small spec plate: a coloured glass jewel, a disc with an etched polarization line, a needle gauge with a green band, miniature caliper jaws, and a small green oscilloscope screen with a glowing trace. Some detectors have a lit filament bulb on top, some are dark. Style: warm handcrafted walnut and brass, physically based rendering, beams like real lasers in light haze, additive colour so overlapping beams turn white, soft bloom, shallow depth of field, calm and premium, no text, no logos.</p><p class="cpmsg" role="status" aria-live="polite"></p></article>
+    <article class="prompt"><div class="ph"><h3 id="pr4">Lens and block, 16:9</h3><button type="button" class="cp" aria-describedby="pr4">Copy</button></div><p class="ptext">A macro photograph inside a wooden box: a wide green laser beam passes a small walnut block and then an upright cylindrical glass lens. The beam converges to a bright focus and spreads into two glowing wedges with a dark gap between them. Fine dust floats in the beam. The lens edge catches a sharp highlight. Style: warm handcrafted walnut and brass, physically based rendering, beams like real lasers in light haze, additive colour so overlapping beams turn white, soft bloom, shallow depth of field, calm and premium, no text, no logos.</p><p class="cpmsg" role="status" aria-live="polite"></p></article>
+    <article class="prompt"><div class="ph"><h3 id="pr5">Turntable lighthouse, 16:9</h3><button type="button" class="cp" aria-describedby="pr5">Copy</button></div><p class="ptext">A circular walnut turntable set into the floor of a wooden box, with brass degree marks around its rim and a small upright mirror at its centre. A red laser hits the spinning mirror and sweeps around the box like a lighthouse, shown with a faint motion trail. A brass detector on the far wall catches the beam as it passes. Style: warm handcrafted walnut and brass, physically based rendering, beams like real lasers in light haze, additive colour so overlapping beams turn white, soft bloom, shallow depth of field, calm and premium, no text, no logos.</p><p class="cpmsg" role="status" aria-live="polite"></p></article>
+    <article class="prompt"><div class="ph"><h3 id="pr6">Polarization level, 16:9</h3><button type="button" class="cp" aria-describedby="pr6">Copy</button></div><p class="ptext">Inside a wooden box at night: a green laser reflects off an upright glass pane at a steep angle. The reflected beam is crisp and bright, the transmitted beam slightly dimmer. Three upright grey polarizer slides in brass frames show engraved axis arrows. A detector plate shows an etched vertical line glowing green. Cool moonlight mixed with warm lamp light. Style: warm handcrafted walnut and brass, physically based rendering, beams like real lasers in light haze, additive colour so overlapping beams turn white, soft bloom, shallow depth of field, calm and premium, no text, no logos.</p><p class="cpmsg" role="status" aria-live="polite"></p></article>
+    <article class="prompt"><div class="ph"><h3 id="pr7">Pieces turnaround, 1:1</h3><button type="button" class="cp" aria-describedby="pr7">Copy</button></div><p class="ptext">An isometric collection of optical game pieces on a plain warm grey background, evenly spaced like a toy catalogue. Every piece stands upright, shaped like its outline seen from above extruded straight up to the same height: a convex lens as an upright glass bar with two curved faces, a concave lens held upright in a brass clamp, an equilateral prism and a right-angle prism standing on their triangular faces, a glass slab as an upright pane, a brass-backed mirror on a small stand, a cube beam splitter, a slit plate, red, green and blue filters and a grey polarizer as upright slides in brass frames on stands, a flat-faced walnut block, and a walnut turntable with a brass degree ring. Nothing lies flat. Consistent soft studio light and contact shadows. Style: warm handcrafted walnut and brass, physically based rendering, beams like real lasers in light haze, additive colour so overlapping beams turn white, soft bloom, shallow depth of field, calm and premium, no text, no logos.</p><p class="cpmsg" role="status" aria-live="polite"></p></article>
+    <article class="prompt"><div class="ph"><h3 id="pr8">Gameplay view, 16:9</h3><button type="button" class="cp" aria-describedby="pr8">Copy</button></div><p class="ptext">Looking steeply down, about 60 to 65 degrees, into an open shallow walnut box on a dark table, as a player sees it on a tablet. The near wall is cut low, so the whole floor is visible. Red, green and blue laser beams run at one low height between upright brass-framed mirrors, a glass prism standing on its triangular face and two upright cylindrical glass lenses, and end in brass detectors set into the walls. Every piece and every beam is in clear view; nothing hides behind a wall. Style: warm handcrafted walnut and brass, physically based rendering, beams like real lasers in light haze, additive colour so overlapping beams turn white, soft bloom, shallow depth of field, calm and premium, no text, no logos.</p><p class="cpmsg" role="status" aria-live="polite"></p></article>
+    <article class="prompt"><div class="ph"><h3 id="pr9">Detectors from above, 1:1</h3><button type="button" class="cp" aria-describedby="pr9">Copy</button></div><p class="ptext">Looking straight down at four brass light detectors set into the top edge of a walnut box wall, as the player sees them. Each camera-lens aperture faces into the box, and the spec dials sit on each detector’s top face: a red glass jewel, a disc with an etched polarization line, a needle gauge with a green band, miniature calipers, a small green oscilloscope screen with a glowing square-wave trace scrolling across it, and a two-hand brass clock dial. A filament bulb glows on one detector. Style: warm handcrafted walnut and brass, physically based rendering, beams like real lasers in light haze, additive colour so overlapping beams turn white, soft bloom, shallow depth of field, calm and premium, no text, no logos.</p><p class="cpmsg" role="status" aria-live="polite"></p></article>
+    <article class="prompt"><div class="ph"><h3 id="pr10">Modulated beams, 16:9</h3><button type="button" class="cp" aria-describedby="pr10">Copy</button></div><p class="ptext">Inside a walnut box in a dim room, three laser beams, each evenly lit along its whole length. A red beam glows at full strength. A green beam is caught mid-fade, dimmer from end to end. A blue beam passes through a glass prism standing on its triangular face. Small brass badges by the wall slots show each laser’s waveform. Brass detectors at the walls have small green oscilloscope screens with glowing square-wave and sine-wave traces. Style: warm handcrafted walnut and brass, physically based rendering, beams like real lasers in light haze, additive colour so overlapping beams turn white, soft bloom, shallow depth of field, calm and premium, no text, no logos.</p><p class="cpmsg" role="status" aria-live="polite"></p></article>
+  </div>
+</div></section>
+
+<section class="band doc" id="questions"><div class="wrap">
+  <h2>Open questions, each with a suggested answer or a decision</h2>
+  <div class="scroll"><table class="stack">
+      <thead><tr><th scope="col">Question</th><th scope="col">Options</th><th scope="col">Lean or decision</th></tr></thead>
+      <tbody>
+      <tr><td data-l="Question"><b>Placement: free, grid, or peg holes?</b></td><td data-l="Options">Free / soft snap to 5&nbsp;mm / pegboard holes</td><td data-l="Lean or decision" class="lean">Free placement with soft snap and 15° detents that can be overridden. Brewster and prism levels need fine angles; pegboards make them unsolvable.</td></tr>
+      <tr><td data-l="Question"><b>How exact must a solution be?</b></td><td data-l="Options">Exact angle / tolerance bands / continuous score</td><td data-l="Lean or decision" class="lean">Bands on every detector, wide early and narrower later. Never ask for better than ±1°.</td></tr>
+      <tr><td data-l="Question"><b>Scoring</b></td><td data-l="Options">Pieces used / intensity margin / time</td><td data-l="Lean or decision" class="lean">Three stars: solved; solved with a spare piece left; solved above a stretch intensity. No timers.</td></tr>
+      <tr><td data-l="Question"><b>Do pieces have adjustable properties?</b></td><td data-l="Options">Fixed per piece / sliders</td><td data-l="Lean or decision" class="lean">Fixed and labelled (crown n&nbsp;=&nbsp;1.50, flint n&nbsp;=&nbsp;1.62). The index is part of a piece’s identity, shown by glass tint. Sliders only in the Sandbox.</td></tr>
+      <tr><td data-l="Question"><b>Are mirrors one-sided?</b></td><td data-l="Options">Both sides / silvered front and dark back</td><td data-l="Lean or decision" class="lean">One-sided. Doubles the angle space and avoids accidental solutions.</td></tr>
+      <tr><td data-l="Question"><b>Polarizer axis: separate dial or part of rotation?</b></td><td data-l="Options">Dial / fixed variants</td><td data-l="Lean or decision" class="lean">Separate dial with 15° clicks. On a 2D board the axis turns around the beam, not in the board plane.</td></tr>
+      <tr><td data-l="Question"><b>How to show polarization, which is invisible?</b></td><td data-l="Options">Never / loupe tool / always-on shimmer</td><td data-l="Lean or decision" class="lean">An analyser loupe the player drags over beams: it shows the axis as moving ripples. Off by default, like real light.</td></tr>
+      <tr><td data-l="Question"><b>How to stop trivial fixes?</b></td><td data-l="Options">Sealed zones / piece limits / detector shrouds</td><td data-l="Lean or decision" class="lean">Sealed glass covers plus detector hoods that only accept light within ±30° of straight on.</td></tr>
+      <tr><td data-l="Question"><b>Timing goals: how does the player read them?</b></td><td data-l="Options">Number / blinking lamp / folded scope / scrolling scope / sound</td><td data-l="Lean or decision" class="lean"><span class="tag dec">Decided</span> A small green scope scrolls the last ~4&nbsp;s of light arriving, one trace per colour band, with the target as a dim reference line. A ring fills while the goal holds. Needles, not blinking lamps. Still a lean: a tick sound when in step, numbers on long-press.</td></tr>
+      <tr><td data-l="Question"><b>Win with moving parts</b></td><td data-l="Options">Instant / sustained</td><td data-l="Lean or decision" class="lean">Each goal must pass for max(1.5&nbsp;s, 2 periods), and drops only after failing for 0.5&nbsp;s.</td></tr>
+      <tr><td data-l="Question"><b>Slow light (patterns visibly travelling along beams)?</b></td><td data-l="Options">Slow light / instant light</td><td data-l="Lean or decision" class="lean"><span class="tag dec">Decided</span> Rejected. It is physically wrong, and real behaviour is preferred: the whole beam changes at once.</td></tr>
+      <tr><td data-l="Question"><b>How strict is a timing match?</b></td><td data-l="Options">Exact / tolerance bands / score</td><td data-l="Lean or decision" class="lean">Rate within ±5%, shape correlation ≥ 0.92, duty within ±0.08, with a dead band before failing. Sine and triangle count as the same goal.</td></tr>
+      <tr><td data-l="Question"><b>Flashing limits</b></td><td data-l="Options">Free / caps / caps plus a Reduce flashing mode</td><td data-l="Lean or decision" class="lean">Caps (rhythms at 3&nbsp;Hz or less, at most 3 colour steps a second; the Sandbox caps at 2.5 cycles, 3 colour steps or 5 bits a second), bloom and spill from 0.5–1&nbsp;s averages, and Reduce flashing. Test captured play with a flash analyser before release.</td></tr>
+      <tr><td data-l="Question"><b>Should a pattern move geometry (a laser that sweeps, a mirror that wobbles)?</b></td><td data-l="Options">No / scripted sweeps / sliders</td><td data-l="Lean or decision" class="lean">Not yet. Turntables already cover scanning; sliders come later.</td></tr>
+      <tr><td data-l="Question"><b>Coherent interference, or just adding intensities?</b></td><td data-l="Options">Add intensities / full coherent fields</td><td data-l="Lean or decision" class="lean">Add intensities, as the solver does. Coherent fields would allow XOR, but every splitter level would then hinge on sub-micron path lengths. Keep interference for the wave chapter’s screens.</td></tr>
+      <tr><td data-l="Question"><b>Are detector thresholds shown?</b></td><td data-l="Options">Hidden / bands on the dials / numbers</td><td data-l="Lean or decision" class="lean">Shown: the green band on each gauge and the dim target line on each scope. Exact numbers on long-press.</td></tr>
+      <tr><td data-l="Question"><b>Should the box’s clock be visible?</b></td><td data-l="Options">Hidden / dial on the frame / only on sync detectors</td><td data-l="Lean or decision" class="lean">Only where it matters: on sync detectors, and as a small brass dial on the frame in levels with sync goals.</td></tr>
+      <tr><td data-l="Question"><b>Reduce flashing: on by default, or asked at first launch?</b></td><td data-l="Options">Follow the system / ask once / always on</td><td data-l="Lean or decision" class="lean">Follow prefers-reduced-motion, the only signal browsers give, and also ask once, at the first level with a modulated laser, showing both looks.</td></tr>
+      <tr><td data-l="Question"><b>Do goals latch once met, or must all hold at the same time?</b></td><td data-l="Options">Latch / all at once</td><td data-l="Lean or decision" class="lean">All at once, as in the 2D prototype, with a hold ring on each goal so the player sees which one is slipping. Latching would let a lucky moment count.</td></tr>
+      <tr><td data-l="Question"><b>Does zoom change the flash-area budget?</b></td><td data-l="Options">Ignore / cap zoom / runtime check</td><td data-l="Lean or decision" class="lean">Yes: zooming in makes a beam, its glow and any lit spot bigger on screen. Add a runtime check that measures the area changing brightness and lowers the depth near the WCAG limit.</td></tr>
+      <tr><td data-l="Question"><b>Wave optics (slits, fringes)</b></td><td data-l="Options">Skip / fake / real on screens</td><td data-l="Lean or decision" class="lean">Real Huygens sum on screens only, in its own late chapter.</td></tr>
+      <tr><td data-l="Question"><b>Dispersion strength</b></td><td data-l="Options">Real / exaggerated</td><td data-l="Lean or decision" class="lean">About 7× real flint, the same everywhere, and said so in the in-game glossary.</td></tr>
+      <tr><td data-l="Question"><b>Camera</b></td><td data-l="Options">Fixed top-down / tilted / free orbit</td><td data-l="Lean or decision" class="lean"><span class="tag dec">Decided</span> Perspective camera about 60–65° down, with a low or cut-away near wall and a Top view toggle for precision.</td></tr>
+      <tr><td data-l="Question"><b>Renderer</b></td><td data-l="Options">Canvas 2D / Three.js / raw WebGL</td><td data-l="Lean or decision" class="lean"><span class="tag dec">Decided</span> Three.js r160 as ES modules from jsdelivr, in progress. The 2D canvas prototype is the reference image.</td></tr>
+      <tr><td data-l="Question"><b>Haptics and sound</b></td><td data-l="Options">None / vibration / audio</td><td data-l="Lean or decision" class="lean">No vibration on iOS web. Glass-harmonica tones: each lit detector adds a note to a chord.</td></tr>
+      <tr><td data-l="Question"><b>Level count and chapters</b></td><td data-l="Options">–</td><td data-l="Lean or decision" class="lean">About 60 levels in 6 chapters: reflection, refraction and colour, lenses, polarization, motion and timing, waves.</td></tr>
+      <tr><td data-l="Question"><b>Art direction</b></td><td data-l="Options">Victorian brass lab / modern wooden toy</td><td data-l="Lean or decision" class="lean">Modern wooden toy with brass fittings. Avoid steampunk clutter so beams stay the star.</td></tr>
+      <tr><td data-l="Question"><b>Saving progress</b></td><td data-l="Options">None / local storage</td><td data-l="Lean or decision" class="lean">Local storage inside the artifact; a copyable code for moving progress between devices.</td></tr>
+      </tbody>
+    </table></div>
+</div></section>
+
+<section class="band doc" id="plan"><div class="wrap">
+  <h2>Build plan: the solver and 2D prototype are done; the 3D build is underway</h2>
+  <div class="cards">
+    <article class="card"><h3>1. Solver core <span class="tag st-done">Done</span></h3><p>Ray fans, exact segments and arcs, Fresnel, Mueller matrices per ray, dispersion, detectors, turntables, modulated lasers and the timing judge. Next: adaptive edge refinement, one-sided mirrors, piece collisions, and an automatic test page.</p></article>
+    <article class="card"><h3>2. 2D prototype <span class="tag st-done">Done</span></h3><p>A playable Canvas 2D board with the Sandbox and Levels 1–10, drag, rotate and snap, live detector readouts and Reduce flashing. It is the reference image for the 3D look, and its solver measured the <a href="#solver">physics checks</a>.</p></article>
+    <article class="card"><h3>3. 3D build <span class="tag st-now">Underway</span></h3><p>The Three.js r160 scene described under <a href="#render">3D look</a>: walnut box, perspective camera with a Top view toggle, extruded pieces, detectors with top-face dials and bulbs, additive beam ribbons with halo, floor spill and hit glows, bloom, ACES tone mapping and physical glass. Planned with it: Levels 1–11, with Two angles as 11, and the live scrolling scope.</p></article>
+    <article class="card"><h3>4. Level format and editor <span class="tag st-next">Next</span></h3><p>JSON levels (fixed pieces, tray, zones, detector specs, solutions). An in-game editor plus a solution checker that runs every saved solution after each solver change.</p></article>
+    <article class="card"><h3>5. Touch polish <span class="tag st-next">Next</span></h3><p>Finger-offset dragging, two-finger twist, nudges, long-press cards, undo, sealed zones, turntable flick tuning on real iPads.</p></article>
+    <article class="card"><h3>6. Content <span class="tag st-next">Next</span></h3><p>Chapters 1–3 (about 30 levels) with playtests; tune tolerances from where players actually stop.</p></article>
+    <article class="card"><h3>7. Polarization, timing, waves <span class="tag st-part">Part done</span></h3><p>Timing is done in the 2D prototype: modulated lasers, rhythm and steady goals, Reduce flashing. Next: analyser loupe, quarter-wave plate, sliders, the clocked gate, a runtime flash-area check, and the screen-only wave pass for slits.</p></article>
+  </div>
+  <p class="foot">Glass dispersion is exaggerated on purpose. The 2D prototype is the reference for the 3D game.</p>
+</div></section>
+</main>
+
+<footer class="band"><div class="wrap">
+  <p>Lightbox design notes. The game is a separate page: <a href="https://claude.ai/artifact/NHe8nMmxisShkr16h4LQXA" target="_blank" rel="noopener">play Lightbox</a>.</p>
+</div></footer>
+
+<script>
+// Copy buttons: clipboard API inside the click handler, then execCommand, then select the text and say so.
+document.addEventListener('click', async e => {
+  const b = e.target.closest('.cp'); if (!b) return;
+  const card = b.closest('.prompt'), p = card.querySelector('.ptext'), msg = card.querySelector('.cpmsg'), text = p.textContent.trim();
+  let ok = false;
+  try { if (navigator.clipboard && window.isSecureContext) { await navigator.clipboard.writeText(text); ok = true; } } catch (err) {}
+  if (!ok) {
+    try {
+      const ta = document.createElement('textarea'); ta.value = text; ta.setAttribute('readonly', '');
+      ta.style.cssText = 'position:fixed;top:0;left:0;opacity:0;pointer-events:none';
+      document.body.appendChild(ta); ta.select(); ok = document.execCommand('copy'); ta.remove();
+    } catch (err) { ok = false; }
+  }
+  clearTimeout(b._t);
+  if (ok) { b.textContent = 'Copied'; b.classList.add('ok'); msg.textContent = ''; }
+  else {
+    const r = document.createRange(); r.selectNodeContents(p); const s = getSelection(); s.removeAllRanges(); s.addRange(r);
+    b.textContent = 'Copy'; msg.textContent = 'Couldn’t reach the clipboard. The prompt is selected: copy it from the menu or with Ctrl+C.';
+  }
+  b._t = setTimeout(() => { b.textContent = 'Copy'; b.classList.remove('ok'); }, 1800);
+});
+// Section nav: mark the section in view and keep its link visible in the bar.
+(() => {
+  const links = [...document.querySelectorAll('.nav a')], bar = document.querySelector('.nav .links');
+  const secs = links.map(a => document.getElementById(a.getAttribute('href').slice(1)));
+  let cur = -1, queued = false;
+  const update = () => {
+    queued = false;
+    let i = -1;
+    secs.forEach((s, k) => { if (s.getBoundingClientRect().top <= 90) i = k; });
+    if (innerHeight + scrollY >= document.documentElement.scrollHeight - 4) i = secs.length - 1;
+    if (i === cur) return; cur = i;
+    links.forEach((a, k) => k === i ? a.setAttribute('aria-current', 'true') : a.removeAttribute('aria-current'));
+    if (i < 0) { bar.scrollLeft = 0; return; }
+    const a = links[i].getBoundingClientRect(), b = bar.getBoundingClientRect();
+    if (a.left < b.left || a.right > b.right) bar.scrollLeft += a.left - b.left - (b.width - a.width) / 2;
+  };
+  addEventListener('scroll', () => { if (!queued) { queued = true; requestAnimationFrame(update); } }, { passive: true });
+  addEventListener('resize', update); update();
+})();
+</script>
+</body>
+</html>

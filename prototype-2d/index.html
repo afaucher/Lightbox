@@ -1,0 +1,1358 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lightbox game design</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@75..125,400..800&display=swap" rel="stylesheet">
+<style>
+/* VOICE everyday-to-occasion: a design notebook for a game, warm and crafted, but exact about the physics
+   IDEA the game's own wooden light box: the page is the lid's inside, with the working box as the picture
+   PICTURE the live beam-solver prototype: walnut box, glowing beams, pieces you can drag
+   COLOUR walnut ground, oak support, warm-white ink, laser red accent; beam colours only inside the box
+   TYPE Archivo condensed 800 for titles, Archivo for text
+   LAYOUT laptop: title strip, then box (70%) beside piece tray and detector readouts; phone: title, box, tray, readouts */
+:root{color-scheme:dark;--bg:#1e140d;--bg2:#271a11;--panel:#2f2016;--line:#4a3424;--ink:#f5ece1;--mute:#cdb9a3;--oak:#c58f58;--red:#ff5a47;--ok:#8fe6a8}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.55 Archivo,system-ui,sans-serif;font-variation-settings:"wdth" 100;overflow-x:clip}
+h1,h2,h3{font-variation-settings:"wdth" 78;letter-spacing:-.02em;line-height:1.05;margin:0;text-wrap:balance}
+h1{font-size:clamp(36px,5vw,52px);font-weight:800}
+h2{font-size:clamp(28px,3.4vw,38px);font-weight:800;margin-bottom:14px}
+h3{font-size:20px;font-weight:700}
+p{margin:0 0 12px;max-width:70ch}
+a{color:var(--oak)}
+.band{padding:clamp(24px,3.5vw,52px) max(4vw,16px)}
+.wrap{max-width:1280px;margin:0 auto}
+.top{padding-bottom:12px}
+.top .wrap{display:flex;flex-wrap:wrap;gap:12px 32px;align-items:end;justify-content:space-between}
+.lede{color:var(--mute);font-size:17px;margin:10px 0 0}
+.levels{display:flex;flex-wrap:wrap;gap:6px}
+button,select{font:inherit;color:var(--ink);background:var(--panel);border:1px solid var(--line);border-radius:8px;min-height:44px;padding:8px 14px;cursor:pointer}
+button:hover{border-color:var(--oak)}
+button:focus-visible,select:focus-visible,input:focus-visible{outline:2px solid var(--oak);outline-offset:2px}
+button[aria-pressed=true]{background:var(--oak);color:#1e140d;border-color:var(--oak);font-weight:700}
+.play{padding-top:12px}
+.rig{display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:16px;align-items:start}
+.main{display:grid;align-content:start}
+.stage{position:relative;aspect-ratio:1056/696;border-radius:14px;overflow:hidden;background:#140d08;touch-action:none;box-shadow:0 18px 40px rgba(0,0,0,.45)}
+.stage canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
+.side{display:grid;gap:12px}
+.panel{background:var(--bg2);border:1px solid var(--line);border-radius:12px;padding:12px 14px}
+.panel h3{font-size:17px;margin-bottom:8px}
+#tray{display:grid;grid-template-columns:repeat(auto-fill,minmax(84px,1fr));gap:6px}
+.ti{display:flex;flex-direction:column;align-items:center;gap:2px;padding:6px 4px;font-size:13px;line-height:1.2;text-align:center;touch-action:none;user-select:none;-webkit-user-select:none;position:relative}
+.ti svg{width:40px;height:30px}
+.ti b{position:absolute;top:3px;right:6px;font-size:13px;color:var(--oak)}
+.ti[disabled]{opacity:.35;cursor:default}
+.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:6px 0}
+.row label{font-size:14px;color:var(--mute);min-width:74px}
+.row output{font-variant-numeric:tabular-nums;font-size:14px;white-space:nowrap}
+input[type=range]{flex:1;accent-color:var(--oak);min-height:32px}
+.small{font-size:14px;color:var(--mute);margin:4px 0}
+.det{border-top:1px solid var(--line);padding:8px 0 4px}
+.det:first-child{border-top:0;padding-top:0}
+.det h4{margin:0 0 4px;font-size:15px;display:flex;gap:8px;align-items:center}
+.lamp{width:12px;height:12px;border-radius:50%;background:#4a3424;flex:none}
+.lamp.on{background:var(--ok);box-shadow:0 0 10px var(--ok)}
+.crit{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:2px 8px;font-size:14px;align-items:baseline}
+.crit .k{color:var(--mute)}
+.crit .v{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+.crit .y{color:var(--ok)}.crit .n{color:var(--red)}
+.tools{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px;align-items:center}
+.tools label{display:flex;gap:6px;align-items:center;min-height:44px;font-size:15px;color:var(--mute)}
+.tools input{width:20px;height:20px;accent-color:var(--oak)}
+#lvnote{margin-top:10px;color:var(--mute)}
+#lvnote b{color:var(--ink)}
+.status{font-weight:700}
+.nav{position:relative;z-index:5;background:var(--bg);border-block:1px solid var(--line);padding:4px max(4vw,16px)}
+.nav .scroll{display:flex;gap:4px;max-width:1280px;margin:0 auto;overflow-x:auto;white-space:nowrap}
+.nav a{flex:none;color:var(--mute);text-decoration:none;padding:10px 10px;font-size:15px}
+.nav a:hover{color:var(--ink)}
+@media(min-width:900px){.nav{position:sticky;top:0}}
+html{scroll-padding-top:64px}
+section.doc{border-top:1px solid var(--line)}
+section.doc:nth-of-type(even){background:var(--bg2)}
+.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:28px}
+.lead{font-size:18px}
+ul{padding-left:20px;margin:0 0 12px}li{margin-bottom:6px;max-width:72ch}
+.cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(290px,1fr));gap:14px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:14px 16px}
+.card h3{margin-bottom:6px}
+.card dl{margin:0;display:grid;grid-template-columns:auto minmax(0,1fr);gap:4px 10px;font-size:15px}
+.card dt{color:var(--oak);font-weight:600}
+.card dd{margin:0}
+.tag{display:inline-block;font-size:13px;color:#1e140d;background:var(--oak);border-radius:6px;padding:1px 7px;margin-left:6px;vertical-align:middle;font-weight:700}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:15px}
+th,td{text-align:left;vertical-align:top;padding:9px 10px;border-bottom:1px solid var(--line)}
+th{color:var(--oak);font-weight:700}
+pre{overflow-x:auto;background:#140d08;border:1px solid var(--line);border-radius:10px;padding:14px;font-size:14px;line-height:1.5;margin:0 0 14px}
+code{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:.92em;overflow-wrap:anywhere}
+.prompt{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:14px 16px;display:grid;gap:8px}
+.prompt p{max-width:none;font-size:15px;color:var(--ink);margin:0}
+.prompt .ph{display:flex;justify-content:space-between;align-items:center;gap:10px}
+.prompt button{min-height:40px;padding:6px 12px;font-size:14px}
+.fig svg{width:100%;height:auto;display:block}
+.art{align-items:start}.art+.art{margin-top:28px}.art img{width:100%;height:auto;display:block;border-radius:12px;border:1px solid var(--line)}
+@media(max-width:600px){#detfig text{font-size:19.5px}#detfig text.cap{font-size:17px}}
+.stack td.lean{color:var(--ink)}
+.foot{color:var(--mute);font-size:14px}
+@media(max-width:900px){.rig{grid-template-columns:minmax(0,1fr)}.side{grid-template-columns:repeat(auto-fit,minmax(260px,1fr))}.two{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:600px){table{font-size:13px}th,td{padding:6px 4px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--line)}.stack td{display:flex;justify-content:space-between;gap:12px;border:0;padding:3px 0}.stack td::before{content:attr(data-l);color:var(--oak);flex:none;width:7em}.stack td.lean{display:block}.stack td.lean::before{display:block;width:auto}}
+input[type=text]{font:inherit;color:var(--ink);background:var(--panel);border:1px solid var(--line);border-radius:8px;min-height:44px;padding:8px 10px;flex:1;width:8em;font-variant-numeric:tabular-nums;letter-spacing:.08em}
+.tools label.off{opacity:.6}
+.scope{display:block;width:100%;height:60px;margin-top:6px;border-radius:7px;border:2px solid #6b4a22;background:#06120a;box-shadow:inset 0 0 14px rgba(0,0,0,.8)}
+.srow{display:flex;gap:10px;align-items:center;font-size:14px;line-height:1.35;padding:4px 0}
+.srow svg{flex:none;width:52px;height:20px;background:#140d08;border:1px solid var(--line);border-radius:5px}
+.legend{font-size:13px;color:var(--mute);margin:8px 0 0}
+.ring{width:14px;height:14px;vertical-align:-2px;margin-right:4px}
+@media(prefers-reduced-motion:reduce){*{scroll-behavior:auto}}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+
+<header class="band top"><div class="wrap">
+  <div>
+    <h1>Lightbox: steering real light in a wooden box</h1>
+    <p class="lede">A tablet puzzle about mirrors, lenses, prisms and polarizers. Below is a working 2D beam solver to play with, then the pieces, detectors, puzzles, image prompts and open questions.</p>
+  </div>
+  <div class="levels" id="levels" aria-label="Levels"></div>
+</div></header>
+
+<section class="band play" id="play"><div class="wrap">
+  <div class="rig">
+    <div class="main">
+      <div class="stage" id="stage"><canvas id="cv" aria-label="Light box puzzle board"></canvas></div>
+      <div class="tools">
+        <button id="reset">Reset level</button>
+        <button id="solve">Show a solution</button>
+        <label><input type="checkbox" id="snap"> Snap to 15° and 5 mm</label>
+        <label><input type="checkbox" id="rays"> Show individual rays</label>
+        <label id="slowl"><input type="checkbox" id="slow"> Slow light</label>
+        <label><input type="checkbox" id="calm"> Reduce flashing</label>
+        <span class="status" id="status"></span>
+      </div>
+      <p id="lvnote"></p>
+    </div>
+    <aside class="side">
+      <div class="panel"><h3>Piece box</h3><div id="tray"></div><p class="small">Drag a piece onto the board, or tap to drop it in the middle. Drag it off the board to put it back.</p></div>
+      <div class="panel" id="sel"></div>
+      <div class="panel" id="srcp" hidden><h3>Incoming light</h3><div id="srcs"></div></div>
+      <div class="panel"><h3>Detectors</h3><div id="dets"></div></div>
+    </aside>
+  </div>
+</div></section>
+
+<nav class="nav"><div class="scroll">
+  <a href="#physics">What the physics says</a><a href="#pieces">Pieces</a><a href="#detectors">Detectors</a><a href="#modulation">Modulated light</a><a href="#solver">Beam solver</a><a href="#render">3D look</a><a href="#puzzles">Puzzles</a><a href="#touch">Touch and motion</a><a href="#art">Art direction</a><a href="#prompts">Gemini prompts</a><a href="#questions">Open questions</a><a href="#plan">Build plan</a>
+</div></nav>
+
+<section class="band doc" id="physics"><div class="wrap">
+  <h2>Two of the starting ideas need adjusting, and both get more interesting</h2>
+  <div class="two">
+    <div>
+      <h3>Block before or after the lens</h3>
+      <p>For a perfect lens, a block before it and a block after it remove the same set of rays, so both give "two wedges". Three things do change, and they make good puzzles:</p>
+      <ul>
+        <li><b>Size at the block.</b> The beam is a different width at each spot, so the same block takes a different share of it. The Sandbox above shows this: same block, same lens, different gap.</li>
+        <li><b>Flip at the focus.</b> A converging beam crosses over at the focus. Cut the top half before the focus and the bottom goes dark after it. Level 5 is built on this.</li>
+        <li><b>The waist.</b> At the focus the whole beam squeezes through a point. A tiny block there kills it; a slit there passes it and stops everything aimed elsewhere (a spatial filter).</li>
+      </ul>
+    </div>
+    <div>
+      <h3>The flat lens (glass slab)</h3>
+      <p>A slab with parallel faces doesn't change a parallel beam's width or direction. It <b>shifts the beam sideways</b> by <code>d = t·sin(θ−θt)/cos θt</code> and loses a few percent to reflection at each face: about 4% at normal incidence, more at grazing angles, and more for s than for p light. Inside the glass the beam really is a different width.</p>
+      <p>To change width with flat glass, use a <b>wedge or prism pair</b>: refraction at a tilted face stretches the beam one way (anamorphic expansion). In a 2D world width is the only dimension, so a prism pair is a lens-free beam expander. Good late-game piece.</p>
+      <p>On a converging beam a slab moves the focus further away by about <code>t(1 − 1/n)</code>. That's a real tool for "the focus lands just short of the slit" puzzles.</p>
+    </div>
+  </div>
+</div></section>
+
+<section class="band doc" id="pieces"><div class="wrap">
+  <h2>Pieces: each one does one clear thing to the light</h2>
+  <p>Every piece changes direction, power, colour, polarization, width or timing. Puzzles are interesting when one piece does two of these at once, like a glass slab that both reflects and polarizes at Brewster's angle.</p>
+  <div class="scroll"><table class="stack">
+    <thead><tr><th>Piece</th><th>What it does</th><th>Solver model</th><th>Puzzle role</th></tr></thead>
+    <tbody id="ptable"></tbody>
+  </table></div>
+</div></section>
+
+<section class="band doc" id="detectors"><div class="wrap">
+  <h2>Detectors show what they want on a brass spec plate</h2>
+  <div class="two">
+    <div class="fig" id="detfig"></div>
+    <div>
+      <p class="lead">Each detector is a brass housing set into the wall with a glass aperture and a plate of dials, one per condition, up to five. Each dial lights on its own when that one condition is met, so the player can tell <i>which</i> property is wrong.</p>
+      <ul>
+        <li><b>Colour:</b> a coloured glass jewel. White means all three bands; a split jewel means "two colours".</li>
+        <li><b>Polarization:</b> a small disc with an etched line, seen as if looking down the beam. Vertical line means s (upright). A spiral means circular.</li>
+        <li><b>Intensity:</b> a needle gauge with a green target band, for example 20–40%. The needle shows the live reading.</li>
+        <li><b>Beam width:</b> caliper jaws set to the allowed range. The beam's footprint lights up between them.</li>
+        <li><b>Timing:</b> a small round green oscilloscope screen. It folds the last few seconds of light at the target period, so a matching rhythm stands still. The target is a solid engraved line; the live light is a dashed line, lettered R, G or B by colour band. A ring around the screen fills while the goal holds. Goals tied to the box's clock add a two-hand clock dial (target and measured phase). A pulse-rate goal is a needle gauge, never a blinking lamp.</li>
+      </ul>
+      <p>When every dial is lit, a filament bulb on top glows steadily and a chime plays. "Dark" detectors (must get no light) have a black jewel and a crossed-out lamp. In the readout panel each timing goal also gets a full-size scope, described under <a href="#modulation">Modulated light</a>.</p>
+    </div>
+  </div>
+</div></section>
+
+<section class="band doc" id="modulation"><div class="wrap">
+  <h2>Modulated light: lasers that pulse, change colour and turn their polarization</h2>
+  <p class="lead">A laser slot can vary its light over time. Detectors can then ask for a rhythm, or for steady light, and slow light lets the player watch each pattern travel along the beam. Levels 7–11 above are built on this.</p>
+  <div class="two">
+    <div>
+      <h3>What a laser can vary</h3>
+      <ul>
+        <li><b>Intensity:</b> brightness follows a waveform, from dark to full, or from 1 − depth to full.</li>
+        <li><b>Colour:</b> steps through a list such as red, green, blue, off. A smooth hue sweep is in the model too, but it looks pastel where beams blend.</li>
+        <li><b>Polarization:</b> the angle is a0 + span × waveform. A saw with a 180° span turns it steadily. Nobody can see that until a polarizer turns it into brightness (level 9).</li>
+      </ul>
+      <p>Waveforms are sine, square, triangle, saw, pulse and bit pattern, each with a frequency, a duty (share of time on, for square and pulse), a phase (offset as a share of a cycle) and a depth. A laser with a pattern shows a small badge by its wall slot: the waveform, a dot that runs along it, and the rate.</p>
+      <h3>Slow light</h3>
+      <p>With <b>Slow light</b> on (the default), light moves at 500 mm/s in air and 500/n in glass, so crossing the 1 m box takes two seconds. Only the pattern travels. When a piece moves, every path snaps to its new shape at once and the pattern flows along it. This is a steady-state model, not photons in flight. Three reasons for it:</p>
+      <ul>
+        <li>The player sees a pulse leave the laser, bounce and arrive, so cause and effect are visible.</li>
+        <li>A pattern flowing along a thin beam is gentler to watch than a whole beam flashing at once.</li>
+        <li>Path length becomes a puzzle tool. In Delay line, half the beam takes a detour 250 mm longer, arrives half a cycle late and fills the other half's gaps.</li>
+      </ul>
+      <p>With it off, patterns arrive everywhere at once, except in Delay line, which needs it. The detectors always use the same delays as the picture.</p>
+    </div>
+    <div>
+      <h3>Timing goals and the folded scope</h3>
+      <p>A detector can ask for a <b>rhythm</b> (waveform, rate, duty and, if wanted, phase against the box's clock), for <b>steady</b> light (flicker depth at most 10%) or for a <b>pulse rate</b>. Each timing goal gets a round green scope. It folds the last few seconds at the target period, like a triggered oscilloscope, so a matching rhythm stands still, two cycles wide. The target is a solid engraved line and the live light is dashed, lettered R, G or B, so line style tells them apart, not colour alone. A ring fills while the goal holds; sync goals add a clock dial.</p>
+      <h3>How a match is judged</h3>
+      <ol>
+        <li>After any change, wait for the light to arrive (the longest path delay into the detector). Then judge a window of 3 target periods, kept between 2 and 6 s.</li>
+        <li>Apply a 3-sample median filter. Take lo and hi as the 5th and 95th percentiles; flicker depth m = (hi − lo)/(hi + lo).</li>
+        <li><b>Steady</b> passes at m ≤ 0.10 with enough light and fails above 0.15.</li>
+        <li><b>Rhythm</b> needs m ≥ 0.5 (fails below 0.4). Fold the samples into 48 phase bins at trial rates from 0.8 to 1.2× the target, in 0.5% steps. The rate whose folded profile varies most wins; it passes within ±5% of the target and fails beyond ±8%.</li>
+        <li><b>Shape:</b> correlate the folded profile with the target at every shift: pass at r ≥ 0.92, fail below 0.85. Sine and triangle correlate at 0.99, so they never mark different goals. Edge sharpness (the share of bins between 25% and 75% of the swing: about 0.33 for a sine, about 0 for a square) and duty (the share above the midpoint, ±0.08; fail beyond ±0.12) must match too. Duty goals use only 10, 25, 50 or 75%.</li>
+        <li><b>Fidelity</b> (added in this prototype): the folded profile must explain at least 80% of the signal's variance, and fails below 70%. Without it, a 1 Hz square plus a 2 Hz square passes as a 2 Hz square, because folding at 2 Hz averages the 1 Hz part away.</li>
+        <li><b>Sync</b> goals fold against the box's clock with no free shift: pass within ±0.1 cycle, fail beyond ±0.15. The judge supports them; no level uses one yet.</li>
+        <li>Judge ten times a second. A goal becomes met once it has passed for max(1.5 s, 2 periods), and unmet only after failing for 0.5 s. Between the pass and fail thresholds nothing changes, so a goal never flickers between the two.</li>
+      </ol>
+    </div>
+  </div>
+  <h3 style="margin-top:18px">Flashing safety</h3>
+  <div class="two">
+    <div>
+      <p>Flashing light can trigger seizures in people with photosensitive epilepsy. The risk is highest from about 3 to 30 flashes a second, with saturated red, and when the flashing fills a large part of the view. Lightbox keeps rhythms slow and small:</p>
+      <ul>
+        <li>Shipped levels run at 3 Hz or less. Rhythms read by eye are 0.4–2.5 Hz; colour-order goals are 2 Hz or less (Traffic light steps three times a second, so each colour comes back at 0.75 Hz).</li>
+        <li>The Sandbox caps patterns at 2.5 cycles, 3 colour steps or 5 bits a second, and no preset alternates red and blue.</li>
+        <li>Bloom is drawn from each beam's average over a full cycle, and the glow at a detector's aperture from the last 0.75 s. The large soft light never pulses; only thin beam cores carry the pattern.</li>
+        <li>Red beams are drawn with R/(R + G + B) ≈ 0.67, under the 0.8 limit for saturated red.</li>
+        <li>Readouts are needles and still, folded traces, not blinking lamps. Solving doesn't flash the screen.</li>
+        <li><b>Reduce flashing</b> (on by default when the system asks for reduced motion) shows each beam at 80% of its average plus 20% of its live pattern, and desaturates red further. With slow light off it shows the average only.</li>
+      </ul>
+    </div>
+    <div>
+      <p><b>What remains, honestly.</b> With slow light, each point on a beam still flashes, but only a thin sliver of screen changes at once, far under the area limit. With Reduce flashing off, a beam's core still switches fully on and off. Several beams from one laser through splitters switch in step and add up to a larger area. Bright spots where beams hit large surfaces still vary. A fast turntable sweep crosses the view several times a second and isn't rate-limited. Zoom changes how much of the view a beam fills, and nothing checks the flashing area at runtime yet. Before release, test captured gameplay with the Harding FPA analyser or the free PEAT tool, at the largest zoom.</p>
+      <p class="small">Sources: <a href="https://www.w3.org/WAI/WCAG22/Understanding/three-flashes-or-below-threshold.html" rel="noopener">WCAG 2.2, success criterion 2.3.1</a>: no more than 3 flashes in any second, or a flashing area under 0.006 sr (25% of a 10° field: about 341 × 256 px on a 1024 × 768 screen, or a 100 CSS px square on a tablet held at 25 cm). <a href="https://www.ofcom.org.uk/__data/assets/pdf_file/0021/16248/gn_flash.pdf" rel="noopener">Ofcom guidance on flashing images</a>. <a href="https://www.itu.int/dms_pubrec/itu-r/rec/bt/R-REC-BT.1702-3-202311-I!!PDF-E.pdf" rel="noopener">ITU-R BT.1702</a>. <a href="https://learn.microsoft.com/en-us/gaming/accessibility/xbox-accessibility-guidelines/118" rel="noopener">Xbox Accessibility Guideline 118</a>. <a href="https://gameaccessibilityguidelines.com/avoid-flickering-images-and-repetitive-patterns/" rel="noopener">Game Accessibility Guidelines: flickering images</a>.</p>
+    </div>
+  </div>
+</div></section>
+
+<section class="band doc" id="solver"><div class="wrap">
+  <h2>The solver: beams as bundles of rays, exact at every surface</h2>
+  <div class="two">
+    <div>
+      <p>The prototype above is the solver. It is plain geometric optics with exact surfaces, Fresnel equations and Mueller polarization, and it re-solves the whole board in about a millisecond.</p>
+      <ul>
+        <li><b>A beam is a fan of rays.</b> A laser of width <i>w</i> is 17–81 parallel rays per colour band (red 650, green 530, blue 450 nm). Each pair of neighbouring rays bounds a <b>tube</b> that carries a fixed share of power.</li>
+        <li><b>Brightness is power ÷ tube width.</b> When the tube narrows (focus, caustic, beam squeezed in glass), it gets brighter; when it spreads, it dims. Energy is conserved by construction. Along a straight segment the tube width changes linearly, so the focus position is exact, not sampled.</li>
+        <li><b>Surfaces are exact.</b> Pieces are straight segments and circular arcs (lens faces) with analytic intersection and normals. No meshes, so no faceting at lens edges.</li>
+        <li><b>Polarization is free in 2D.</b> Every surface normal lies in the board plane, so "s" (upright, at right angles to the board) and "p" (in the board plane) are the same at every surface. Every interaction is a 4×4 Mueller matrix in that fixed frame, with no frame rotations, ever. Each ray carries the product of its matrices, not a Stokes vector: the laser's Stokes vector [I, Q, U, V] is applied only when light is read, so a laser whose polarization turns over time needs no re-solve.</li>
+        <li><b>Path length.</b> Each ray also carries its optical path length s = Σ n·distance, with n per colour band. With slow light, a detector reads each laser as it was at t − s/v.</li>
+        <li><b>Beam groups split where rays disagree.</b> Trace all rays of a group to their first hit, cut the group into runs that hit the same surface, and send each run on as a reflected group and a transmitted group. Tubes that straddle an edge are dropped. Later: bisect them to sharpen shadow edges.</li>
+        <li><b>Pruning.</b> Drop groups that could carry under 0.2% of a source's power in any of its states (the matrix's top row against the source's possible Stokes vectors, so a modulated beam isn't dropped while it happens to be dark), and stop at 30 interactions. 4% ghost reflections from lenses still show, faintly, as they do in real life.</li>
+        <li><b>Detectors integrate</b> the tubes landing on their aperture. Each hit keeps its source, colour band, path length and full matrix, so a reading at any moment is a handful of matrix-vector products: power per band, Stokes vector (angle and degree of polarization) and footprint width. Goals on brightness use each laser's exact cycle average. A ring buffer keeps 6 s of readings at 120 a second for the timing judge.</li>
+        <li><b>Time.</b> Paths are steady state: when a piece moves, every path snaps to its new shape and only the lasers' patterns travel along them. A still board is solved once. While a turntable spins, the board is re-solved 4 times per detector reading (8 times a frame at 60 fps) and the results averaged, so a fast sweep can't slip between readings.</li>
+      </ul>
+    </div>
+    <div>
+      <h3>At each glass surface</h3>
+<pre><code>cos θi = −d·n           (n faces the incoming ray)
+η = n1/n2,  k = 1 − η²(1 − cos²θi)
+k &lt; 0  → total internal reflection,
+         phase δ = δp − δs added to U,V
+refract: t = η d + (η cos θi − √k) n
+rs = (n1 cosθi − n2 cosθt)/(n1 cosθi + n2 cosθt)
+rp = (n2 cosθi − n1 cosθt)/(n2 cosθi + n1 cosθt)
+Rs=rs², Rp=rp², Ts=1−Rs, Tp=1−Rp
+reflected Stokes:
+  I' = ½[(Rs+Rp)I + (Rs−Rp)Q]
+  Q' = ½[(Rs−Rp)I + (Rs+Rp)Q]
+  U',V' = rs·rp·(U,V)
+transmitted: same with Ts,Tp and √(Ts·Tp)
+glass index: n(λ) = A + B/λ²   (Cauchy)</code></pre>
+      <h3>Tests the solver must pass</h3>
+      <div class="scroll"><table class="stack">
+        <thead><tr><th>Check</th><th>Expected</th></tr></thead>
+        <tbody id="vtable"></tbody>
+      </table></div>
+      <p class="small" id="vnote"></p>
+    </div>
+  </div>
+  <h3 style="margin-top:18px">Limits, and how to push past them</h3>
+  <ul>
+    <li><b>Infinite focus brightness.</b> A perfect focus has zero width. The prototype sets a minimum tube width. The full game should use the diffraction-limited waist, <code>w₀ ≈ λf/(πw)</code>, scaled up so it is visible.</li>
+    <li><b>Diffraction and slits.</b> Rays can't produce fringes. For slit levels, run a wave pass only on the detector or screen: add up the complex amplitudes from each slit (Huygens) along the screen. That is cheap, exact enough, and only needed where the player looks.</li>
+    <li><b>Overlapping glass.</b> The solver assumes air on one side of every glass face. Stop pieces from overlapping when they're placed (they bump apart), which also feels physical.</li>
+    <li><b>Dispersion is exaggerated</b> (flint B = 0.03 µm², roughly 7× real flint) so prisms fan colours visibly across a 1 m box. Keep the same factor everywhere so players can build real intuition.</li>
+  </ul>
+</div></section>
+
+<section class="band doc" id="render"><div class="wrap">
+  <h2>The 3D look comes from the solver's tubes, drawn as light</h2>
+  <div class="two">
+    <div>
+      <p>Physics stays 2D: beams travel at one height, about 12 mm above the floor of the box. The 3D view is a tilted camera over real 3D models of the pieces.</p>
+      <ul>
+        <li><b>Beam core:</b> each tube becomes a thin vertical ribbon at beam height, brightness = power/width, drawn additively into a float (HDR) buffer, so red, green and blue add up to white.</li>
+        <li><b>Haze:</b> a soft volume around each ribbon plus a few slow dust motes, so beams read as shafts of light.</li>
+        <li><b>Floor light:</b> render the tubes from above into a light map and blur it. The wood picks up coloured glow and caustics under lenses for free, because brightness already follows the tube width.</li>
+        <li><b>Hot spots:</b> a glow sprite wherever a beam hits a surface, sized by the power absorbed or scattered, averaged over the last second so it never pulses.</li>
+        <li><b>Moving patterns:</b> each tube is cut into slices at the pattern's edges (and finely along smooth waves), and each slice shows the laser as it was at t − s/v, so pulses travel like beads of light. Bloom and floor light use the cycle average.</li>
+        <li><b>Glass:</b> Three.js transmission material with thickness and a slight tint per index (crown clear, flint faintly yellow). Beams inside glass are drawn by the solver, not by the shader, so they always agree.</li>
+        <li><b>Wall caustics:</b> where a beam or a prism's fan meets a wall, splash it onto the wood as a soft streak, like the rainbow in the concept art.</li>
+        <li><b>Bloom and tone mapping</b> last (ACES), plus a small lens-flare glint when a detector lights.</li>
+      </ul>
+    </div>
+    <div>
+      <p>Stack for the HTML5 artifact: Three.js from cdnjs as a pinned UMD build, a hand-written beam ribbon shader, and the solver in a Web Worker if levels grow beyond ~50 pieces. The prototype here uses Canvas 2D with additive blending and a cheap two-level bloom. It is the fallback renderer and the reference image for the 3D version.</p>
+      <p>Budget on a mid-range tablet: solver under 2 ms with 3 bands × 60 rays × 30 surfaces and ~200 groups; beam drawing under 4 ms; full scene at 60 fps with 8 solves a frame while turntables spin. The prototype caches still beams and bloom per board layout, so a frame with modulated lasers redraws only their beam cores.</p>
+    </div>
+  </div>
+</div></section>
+
+<section class="band doc" id="puzzles"><div class="wrap">
+  <h2>Puzzles: a few pieces, each doing double duty</h2>
+  <p>Rule of thumb: every level teaches one new effect and reuses one old one. The best levels have a tempting wrong answer that the physics punishes, like blocking the side you can see when the focus flips it. Tagged levels are playable above.</p>
+  <div class="cards" id="pcards"></div>
+</div></section>
+
+<section class="band doc" id="touch"><div class="wrap">
+  <h2>Touch: large handles, fine control, and spinners that keep spinning</h2>
+  <div class="two">
+    <ul>
+      <li><b>Drag</b> a piece to move it. While dragging, the piece floats a finger-width above the touch point so the finger doesn't hide it. A soft magnetic snap to a 5 mm grid stays on unless the player holds still.</li>
+      <li><b>Rotate</b> with the brass knob on the selection ring, or twist with two fingers anywhere on the board. Dragging the knob further from the centre gives finer control, like a long lever.</li>
+      <li><b>Nudge</b> buttons (±1°, ±0.1°) for the last bit of accuracy, since Brewster and prism levels need it.</li>
+      <li><b>Dials</b> on pieces (polarizer axis, wave plate axis) turn separately from the piece's rotation, with clicks every 15° and free in between.</li>
+      <li><b>Long-press</b> a piece to see its card: name, index, focal length, and the angle the beam is hitting it at.</li>
+    </ul>
+    <ul>
+      <li><b>Turntables</b> are fixed insets in the floor. Pieces dropped on them ride along. Flick the rim to spin: on release it keeps the angular speed it had, with no friction. Tap to stop. Dragging slowly sets an exact angle.</li>
+      <li><b>Sliders</b> (later): a track in the floor with a carriage that oscillates once pushed. That gives scanning beams and timed openings.</li>
+      <li><b>Sealed zones</b> under glass covers block trivial fixes, like putting a filter right in front of a detector.</li>
+      <li><b>Undo</b> is a swipe from the left edge with three fingers, plus a button. Every move is undoable because the board state is tiny.</li>
+    </ul>
+  </div>
+</div></section>
+
+<section class="band doc" id="art"><div class="wrap">
+  <h2>Art direction: what the first concept images teach</h2>
+  <p>Three images made from the Gemini prompts. They get the materials right, and each one breaks a rule the game depends on. The prompts in the next section now include these notes.</p>
+  <div class="two art">
+    <img src="art/hero.jpg" width="1024" height="572" loading="lazy" alt="Concept image: an open walnut box on a table, with red, green and blue laser beams crossing between upright brass-framed mirrors and a small glass prism, and a rainbow on the far wall.">
+    <div>
+      <h3>Hero shot</h3>
+      <ul>
+        <li><b>Keep:</b> walnut and brass, beams at one low height, round wall slots, upright framed mirrors on stands (they read better than thin strips) and the rainbow splashing onto the far wall. Wall caustics are now on the render list.</li>
+        <li><b>Fix:</b> the beams ignore physics. They pass through mirrors, and white light carries on through the prism. Real solver output fixes this.</li>
+        <li><b>Gameplay:</b> at this tilt the near wall hides the front third of the floor. The play view needs a steeper camera (about 65°) or a low, cut-away near wall. Keep this angle for menus and level intros.</li>
+      </ul>
+    </div>
+  </div>
+  <div class="two art">
+    <img src="art/detectors.jpg" width="1024" height="572" loading="lazy" alt="Concept image: six brass detectors with camera-lens apertures and filament bulbs on top; their dials (a red jewel, a polarization disc, gauges, calipers and a small lamp) sit on the front faces.">
+    <div>
+      <h3>Detectors</h3>
+      <ul>
+        <li><b>Keep:</b> the camera-lens aperture says "light goes in here", the bulb on top reads as solved, and one strong dial per detector reads instantly. Keep the literal calipers for width and the red jewel for colour.</li>
+        <li><b>Fix:</b> the dials sit on the front face, which faces into the box. From the player's view you see the top, so spec dials go on the top face (or a plate at 45°).</li>
+        <li><b>Missing:</b> the timing dial. It should be a small round green oscilloscope screen showing the folded trace, not a blinking lamp.</li>
+      </ul>
+    </div>
+  </div>
+  <div class="two art">
+    <img src="art/pieces.jpg" width="1024" height="572" loading="lazy" alt="Concept image: optical pieces laid out like a catalogue: a round magnifier lens, a concave lens in a brass clamp, prisms, a glass slab, a mirror, a cube beam splitter, a slit plate, a framed lens, a wooden cylinder, colour filters, a grey disc and a walnut turntable with a brass ring.">
+    <div>
+      <h3>Pieces</h3>
+      <ul>
+        <li><b>Keep:</b> the material language, the cube beam splitter, the slit plate, filters in brass frames, and the turntable with its brass degree ring.</li>
+        <li><b>Fix:</b> many pieces lie flat: the round magnifier lens, the mirror, the slab, the filters and the polarizer disc. The physics is 2D in the board plane, so every piece must be its top-view outline extruded upward. Lenses become upright glass bars with curved faces (the concave lens in its clamp is right), prisms stand on a triangular face, and filters are upright slides in stands. A round spherical lens implies 3D focusing the solver doesn't do.</li>
+        <li><b>Fix:</b> the wooden cylinder is ambiguous. Make the block a flat-faced walnut block.</li>
+      </ul>
+    </div>
+  </div>
+</div></section>
+
+<section class="band doc" id="prompts"><div class="wrap">
+  <h2>Gemini prompts to imagine the look</h2>
+  <p>Each prompt ends with the same style anchor, so the images look like one game. Generate at 16:9 for scenes and 1:1 for sheets, and ask for no text in the image.</p>
+  <div class="cards" id="prompts-list"></div>
+</div></section>
+
+<section class="band doc" id="questions"><div class="wrap">
+  <h2>Open questions, each with a suggested answer</h2>
+  <div class="scroll"><table class="stack">
+    <thead><tr><th>Question</th><th>Options</th><th>Lean</th></tr></thead>
+    <tbody id="qtable"></tbody>
+  </table></div>
+</div></section>
+
+<section class="band doc" id="plan"><div class="wrap">
+  <h2>Build plan: solver first, then the look, then content</h2>
+  <div class="cards" id="plancards"></div>
+  <p class="foot" style="margin-top:18px">The levels above are a working sketch. Glass dispersion is exaggerated on purpose, and the canvas renderer stands in for the planned 3D one.</p>
+</div></section>
+
+<script>
+{
+/* ======================= constants ======================= */
+const W=1000,H=640,FR=28,TAU=Math.PI*2,D2R=Math.PI/180;
+const LAM=[0.65,0.53,0.45];
+const CHC=['255,72,52','70,255,120','70,125,255'];
+const RM=0.95; // mirror reflectivity
+const V=500; // slow light: 500 mm/s in air, V/n in glass
+const SR=120,NB=720,SUB=4,HOLD=1.5,TS=17; // detector samples per s, ring buffer (6 s), re-solves per sample while spinning, solved hold (s), floats per tube
+const COLV={r:[1,0,0],g:[0,1,0],b:[0,0,1],y:[1,1,0],c:[0,1,1],m:[1,0,1],w:[1,1,1],k:[0,0,0]};
+const WNAME={sine:'sine',square:'square',triangle:'triangle',saw:'saw',pulse:'pulse',bits:'bit pattern'};
+const FILT={r:[.92,.03,.02],g:[.03,.9,.04],b:[.02,.04,.9],y:[.92,.9,.03],c:[.03,.9,.9],m:[.92,.03,.9]};
+const FNAME={r:'red',g:'green',b:'blue',y:'yellow',c:'cyan',m:'magenta'};
+const FCOL={r:'#ff4a3a',g:'#4dff7a',b:'#4f7dff',y:'#ffe14a',c:'#4af0ff',m:'#ff4af0'};
+const NAMES={mirror:'Mirror',split:'Beam splitter',lens:'Convex lens',concave:'Concave lens',prism:'Prism',rprism:'Right prism',slab:'Glass slab',block:'Block',filter:'Filter',polar:'Polarizer',wave:'Half-wave plate',det:'Detector',src:'Laser',wall:'Wall',table:'Turntable'};
+const DEF={mirror:{},split:{R:.5},lens:{A:1.5,B:.004,R:150},concave:{A:1.5,B:.004,R:110},prism:{A:1.6,B:.03},rprism:{A:1.5,B:.004},slab:{A:1.5,B:.004},block:{h:40},filter:{c:'r'},polar:{ax:0},wave:{ax:0},det:{aw:40,spec:{},label:'D'},src:{c:'w',w:10,pol:null},wall:{w:20,h:100},table:{r:80}};
+const RAD={mirror:32,split:28,lens:44,concave:44,prism:46,rprism:42,slab:40,block:22,filter:26,polar:26,wave:26,det:34,src:30,wall:30,table:80};
+const isGlass=t=>t==='lens'||t==='concave'||t==='prism'||t==='rprism'||t==='slab';
+
+/* ======================= levels ======================= */
+const L=(o)=>o;
+const LEVELS=[
+ L({id:'sandbox',name:'Sandbox',note:'<b>Sandbox: block before vs after the lens.</b> Both lanes use the same lens and the same 12 mm block. In the top lane it sits before the lens and takes 30% of the beam; in the bottom lane it sits where the beam is narrower and takes more. Drag the bottom block into the focus to kill the beam entirely. The thin laser along the bottom steps through red, green, blue and dark, two steps a second; with slow light on, you can watch the colours travel along it. Tap it to change its rhythm. Every piece is unlimited here, and lasers can be moved too.',
+  fixed:[
+   {type:'src',x:0,y:170,rot:0,props:{c:'g',w:40,pol:null},free:1},
+   {type:'lens',x:420,y:170,rot:0,props:{A:1.5,B:.004,R:150},free:1},
+   {type:'block',x:300,y:170,rot:0,props:{h:12},free:1},
+   {type:'src',x:0,y:470,rot:0,props:{c:'g',w:40,pol:null},free:1},
+   {type:'lens',x:420,y:470,rot:0,props:{A:1.5,B:.004,R:150},free:1},
+   {type:'block',x:505,y:470,rot:0,props:{h:12},free:1},
+   {type:'src',x:1000,y:610,rot:Math.PI,props:{c:'w',w:8,pol:null,mod:{kind:'color',seq:['r','g','b','k'],f:2}},free:1}],
+  tray:[{type:'mirror'},{type:'split'},{type:'lens'},{type:'concave'},{type:'prism'},{type:'rprism'},{type:'slab'},{type:'block'},{type:'filter',props:{c:'r'}},{type:'filter',props:{c:'g'}},{type:'filter',props:{c:'b'}},{type:'polar'},{type:'wave'},{type:'det',props:{aw:40,spec:{},label:'S'}}].map(t=>({...t,n:Infinity})),
+  sandbox:true}),
+ L({id:'first',name:'1 First light',note:'<b>First light.</b> Get the red beam over the wall and into detector A. Two mirrors, a periscope. Rotate with the brass knob, or twist with two fingers.',
+  fixed:[{type:'src',x:0,y:520,rot:0,props:{c:'r',w:10,pol:null}},{type:'wall',x:490,y:452,rot:0,props:{w:20,h:376}},
+   {type:'det',x:968,y:160,rot:Math.PI,props:{aw:40,label:'A',spec:{rgb:[1,0,0],min:.6}}}],
+  tray:[{type:'mirror',n:2}],
+  sol:[{type:'mirror',x:300,y:520,rot:45},{type:'mirror',x:300,y:160,rot:45}]}),
+ L({id:'spectrum',name:'2 Spectrum',note:'<b>Spectrum.</b> One white beam, three detectors that each want a single colour. Flint glass bends blue more than red. Turn the prism until the fan lands on all three.',
+  fixed:[{type:'src',x:0,y:110,rot:0,props:{c:'w',w:8,pol:null}},
+   {type:'det',x:0,y:0,rot:-Math.PI/2,props:{aw:30,label:'R',spec:{rgb:[1,0,0]}}},
+   {type:'det',x:0,y:0,rot:-Math.PI/2,props:{aw:30,label:'G',spec:{rgb:[0,1,0]}}},
+   {type:'det',x:0,y:0,rot:-Math.PI/2,props:{aw:30,label:'B',spec:{rgb:[0,0,1]}}}],
+  tray:[{type:'prism',n:1,props:{A:1.6,B:.03}}],
+  sol:[{type:'prism',x:260,y:122,rot:26}],place:'spectrum'}),
+ L({id:'brewster',name:'3 Brewster’s gate',note:'<b>Brewster’s gate.</b> The laser is unpolarized, and the detector wants pure upright (s) polarization. You have no polarizer, only a glass slab. At one special angle, the light reflected off glass is fully polarized. Watch the incidence readout.',
+  fixed:[{type:'src',x:0,y:470,rot:0,props:{c:'g',w:10,pol:null}},
+   {type:'det',x:481,y:34,rot:Math.PI/2,props:{aw:50,label:'P',spec:{pol:{ang:0,tol:8,dop:.93},min:.03,max:.3}}}],
+  tray:[{type:'slab',n:1,props:{A:1.5,B:.004}}],
+  sol:[{type:'slab',x:300,y:470,rot:-33.69}]}),
+ L({id:'third',name:'4 Third polarizer',note:'<b>Third polarizer.</b> The laser is polarized upright and a fixed polarizer passes only sideways light, so nothing gets through. Adding one more polarizer, at the right angle, lets light through. Set its axis with the dial in the piece panel.',
+  fixed:[{type:'src',x:0,y:320,rot:0,props:{c:'g',w:10,pol:0}},{type:'polar',x:720,y:320,rot:0,props:{ax:90}},
+   {type:'det',x:968,y:320,rot:Math.PI,props:{aw:40,label:'A',spec:{min:.2}}}],
+  tray:[{type:'polar',n:1,props:{ax:0}}],
+  sol:[{type:'polar',x:450,y:320,rot:0,props:{ax:45}}]}),
+ L({id:'cross',name:'5 Crossing point',note:'<b>Crossing point.</b> Upper detector wants red, lower wants green. The glass cover stops you working near the detectors, so filter the wide white beam before the lens. Careful: the beam crosses over at the focus.',
+  fixed:[{type:'src',x:0,y:320,rot:0,props:{c:'w',w:60,pol:null}},{type:'lens',x:260,y:320,rot:0,props:{A:1.5,B:.004,R:150}},
+   {type:'det',x:968,y:262,rot:Math.PI,props:{aw:40,label:'U',spec:{rgb:[1,0,0],min:.03}}},
+   {type:'det',x:968,y:378,rot:Math.PI,props:{aw:40,label:'L',spec:{rgb:[0,1,0],min:.03}}}],
+  zones:[[360,130,930,510]],
+  tray:[{type:'filter',n:1,props:{c:'r'}},{type:'filter',n:1,props:{c:'g'}}],
+  sol:[{type:'filter',x:150,y:344,rot:0,props:{c:'r'}},{type:'filter',x:190,y:296,rot:0,props:{c:'g'}}]}),
+ L({id:'light',name:'6 Lighthouse',note:'<b>Lighthouse.</b> The detector wants a pulse 1 to 4 times per second. Put the mirror on the turntable, then flick the turntable’s rim to spin it. It keeps spinning at the speed you gave it. Tap it to stop.',
+  fixed:[{type:'table',x:500,y:330,rot:0,props:{r:80}},{type:'src',x:0,y:330,rot:0,props:{c:'r',w:10,pol:null}},
+   {type:'det',x:500,y:34,rot:Math.PI/2,props:{aw:60,label:'T',spec:{pulse:[1,4]}}}],
+  tray:[{type:'mirror',n:1}],
+  sol:[{type:'mirror',x:500,y:330,rot:45}],solSpin:0.75*TAU}),
+ L({id:'metro',name:'7 Metronome',note:'<b>Metronome.</b> Two red lasers flash at different speeds: once a second and twice a second. Detector M wants the fast rhythm, and it adds up all the light that lands on it. Right now the slow one is shining straight in. The badges by the slots, and the bands flowing along the beams, tell you which is which.',
+  fixed:[{type:'src',x:0,y:320,rot:0,props:{c:'r',w:10,pol:null,mod:{kind:'intensity',wave:'square',f:1,duty:.5}}},
+   {type:'src',x:500,y:0,rot:Math.PI/2,props:{c:'r',w:10,pol:null,mod:{kind:'intensity',wave:'square',f:2,duty:.5}}},
+   {type:'det',x:968,y:320,rot:Math.PI,props:{aw:40,label:'M',spec:{wave:{wave:'square',f:2,duty:.5}}}}],
+  tray:[{type:'mirror',n:2}],
+  sol:[{type:'mirror',x:500,y:320,rot:-45}]}),
+ L({id:'traffic',name:'8 Traffic light',note:'<b>Traffic light.</b> This laser steps through red, green, blue and a dark gap, three steps a second. Each detector wants its own colour, arriving as a pulse a quarter of the time. A prism bends each colour a different amount, so it turns a sequence in time into a sequence of places.',
+  fixed:[{type:'src',x:0,y:110,rot:0,props:{c:'w',w:8,pol:null,mod:{kind:'color',seq:['r','g','b','k'],f:3}}},
+   {type:'det',x:0,y:0,rot:-Math.PI/2,props:{aw:30,label:'R',spec:{rgb:[1,0,0],wave:{wave:'pulse',f:.75,duty:.25}}}},
+   {type:'det',x:0,y:0,rot:-Math.PI/2,props:{aw:30,label:'G',spec:{rgb:[0,1,0],wave:{wave:'pulse',f:.75,duty:.25}}}},
+   {type:'det',x:0,y:0,rot:-Math.PI/2,props:{aw:30,label:'B',spec:{rgb:[0,0,1],wave:{wave:'pulse',f:.75,duty:.25}}}}],
+  tray:[{type:'prism',n:1,props:{A:1.6,B:.03}}],
+  sol:[{type:'prism',x:260,y:122,rot:26}],place:'spectrum'}),
+ L({id:'spin',name:'9 Spinning polarization',note:'<b>Spinning polarization.</b> The green laser’s polarization turns half a circle every second. Neither your eye nor the detector can see polarization, so the beam looks perfectly steady. Detector S wants a smooth swell once a second. Make the turning show up as brightness.',
+  fixed:[{type:'src',x:0,y:320,rot:0,props:{c:'g',w:10,pol:0,mod:{kind:'polar',wave:'saw',f:1,a0:0,span:180}}},
+   {type:'det',x:968,y:320,rot:Math.PI,props:{aw:40,label:'S',spec:{wave:{wave:'sine',f:1},min:.3}}}],
+  tray:[{type:'polar',n:1,props:{ax:0}},{type:'wave',n:1,props:{ax:0}}],
+  sol:[{type:'polar',x:500,y:320,rot:0,props:{ax:0}}]}),
+ L({id:'steady',name:'10 Steady hands',note:'<b>Steady hands.</b> Two red lasers swell and fade once a second, each brightest when the other is darkest. Detector Q wants light that doesn’t flicker. Join the two beams into one, so each fills the other’s gaps. Both lasers are the same distance from where their beams cross, so their swells stay opposite if you join them there.',
+  fixed:[{type:'src',x:0,y:480,rot:0,props:{c:'r',w:10,pol:null,mod:{kind:'intensity',wave:'sine',f:1}}},
+   {type:'src',x:480,y:0,rot:Math.PI/2,props:{c:'r',w:10,pol:null,mod:{kind:'intensity',wave:'sine',f:1,phase:.5}}},
+   {type:'det',x:968,y:480,rot:Math.PI,props:{aw:50,label:'Q',spec:{steady:{},min:.2}}}],
+  tray:[{type:'split',n:1,props:{R:.5}},{type:'mirror',n:1}],
+  sol:[{type:'split',x:480,y:480,rot:-45}]}),
+ L({id:'delay',name:'11 Delay line',note:'<b>Delay line.</b> This level needs slow light, so it stays on here. Light in the box moves at half a metre per second, and the green laser swells once a second, so one swell spans 500 mm of beam. The left splitter sends half the light up and away. Catch it with two mirrors and bring it down into the right splitter. The higher the detour, the later that half arrives. Detector Z wants steady light: make it arrive half a swell late.',
+  fixed:[{type:'src',x:0,y:360,rot:0,props:{c:'g',w:10,pol:null,mod:{kind:'intensity',wave:'sine',f:1}}},
+   {type:'split',x:200,y:360,rot:45*D2R,props:{R:.5}},{type:'split',x:700,y:360,rot:-45*D2R,props:{R:.526}},
+   {type:'det',x:968,y:360,rot:Math.PI,props:{aw:40,label:'Z',spec:{steady:{},min:.15}}}],
+  tray:[{type:'mirror',n:2}],
+  sol:[{type:'mirror',x:200,y:235,rot:45},{type:'mirror',x:700,y:235,rot:-45}],needSlow:true})
+];
+
+/* ======================= state ======================= */
+let lvl=null,pieces=[],nid=1,sel=null,OUT=null,dirty=true,simT=0,solvedT=0,REF=1,tk=0,editTk=0,lastSig='',detKey='',manual=false;
+const cv=document.getElementById('cv'),ctx=cv.getContext('2d'),stage=document.getElementById('stage');
+const opts={snap:false,rays:false,slow:false,calm:!!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches};
+
+/* ======================= geometry ======================= */
+function geom(p){
+ const q=p.props,S=[];
+ const seg=(ax,ay,bx,by,m)=>S.push({k:'s',ax,ay,bx,by,m});
+ const arc=(cx,cy,r,a0,a1,sg,m)=>S.push({k:'a',cx,cy,r,a0,a1,sg,m});
+ const poly=(P,m)=>P.forEach((a,i)=>{const b=P[(i+1)%P.length];seg(a[0],a[1],b[0],b[1],m)});
+ const G=()=>({t:'glass',A:q.A,B:q.B,pid:p.id});
+ const ab={t:'abs'};
+ switch(p.type){
+  case 'mirror':seg(0,-30,0,30,{t:'mirror'});break;
+  case 'split':seg(0,-26,0,26,{t:'split',R:q.R});break;
+  case 'filter':seg(0,-24,0,24,{t:'filter',tr:FILT[q.c]});break;
+  case 'polar':seg(0,-24,0,24,{t:'polar',ax:q.ax});break;
+  case 'wave':seg(0,-24,0,24,{t:'wave',ax:q.ax});break;
+  case 'block':{const h=q.h/2;poly([[-8,-h],[8,-h],[8,h],[-8,h]],ab);break}
+  case 'wall':{const w=q.w/2,h=q.h/2;poly([[-w,-h],[w,-h],[w,h],[-w,h]],ab);break}
+  case 'slab':poly([[-35,-12],[35,-12],[35,12],[-35,12]],G());break;
+  case 'prism':{const r=46.19;poly([0,1,2].map(i=>{const a=-Math.PI/2+i*TAU/3;return[r*Math.cos(a),r*Math.sin(a)]}),G());break}
+  case 'rprism':{const l=70;poly([[-l/3,-l/3],[2*l/3,-l/3],[-l/3,2*l/3]],G());break}
+  case 'lens':{const R=q.R,a=40,t=16,f=Math.asin(a/R),cL=-t/2+R,cR=t/2-R,xe=R*Math.cos(f),m=G();
+   arc(cL,0,R,Math.PI-f,Math.PI+f,1,m);arc(cR,0,R,-f,f,1,m);seg(cL-xe,-a,cR+xe,-a,m);seg(cL-xe,a,cR+xe,a,m);break}
+  case 'concave':{const R=q.R,a=40,t=6,f=Math.asin(a/R),cL=-t/2-R,cR=t/2+R,xe=R*Math.cos(f),m=G();
+   arc(cL,0,R,-f,f,-1,m);arc(cR,0,R,Math.PI-f,Math.PI+f,-1,m);seg(cL+xe,-a,cR-xe,-a,m);seg(cL+xe,a,cR-xe,a,m);break}
+  case 'det':{const h=q.aw/2;seg(0,-h,0,h,{t:'det',id:p.id});seg(0,-h-6,0,-h,ab);seg(0,h,0,h+6,ab);seg(0,-h-6,-30,-h-6,ab);seg(-30,-h-6,-30,h+6,ab);seg(-30,h+6,0,h+6,ab);break}
+  case 'src':{const h=q.w/2+6;poly([[-26,-h],[2,-h],[2,h],[-26,h]],ab);break}
+ }
+ for(const s of S)if(s.k==='s'){let nx=-(s.by-s.ay),ny=s.bx-s.ax;const l=Math.hypot(nx,ny)||1;nx/=l;ny/=l;if(nx*(s.ax+s.bx)+ny*(s.ay+s.by)<0){nx=-nx;ny=-ny}s.nx=nx;s.ny=ny}
+ return S;
+}
+const BOX=[[-5,0,W+5,0],[W,-5,W,H+5],[W+5,H,-5,H],[0,H+5,0,-5]].map(a=>({k:'s',ax:a[0],ay:a[1],bx:a[2],by:a[3],nx:0,ny:0,m:{t:'abs'}}));
+function world(){
+ const out=BOX.slice();
+ for(const p of pieces){if(p.type==='table')continue;const c=Math.cos(p.rot),s=Math.sin(p.rot);
+  for(const g of geom(p)){const o={k:g.k,m:g.m};
+   if(g.k==='s'){o.ax=p.x+c*g.ax-s*g.ay;o.ay=p.y+s*g.ax+c*g.ay;o.bx=p.x+c*g.bx-s*g.by;o.by=p.y+s*g.bx+c*g.by;o.nx=c*g.nx-s*g.ny;o.ny=s*g.nx+c*g.ny}
+   else{o.cx=p.x+c*g.cx-s*g.cy;o.cy=p.y+s*g.cx+c*g.cy;o.r=g.r;o.a0=g.a0+p.rot;o.a1=g.a1+p.rot;o.sg=g.sg}
+   out.push(o)}}
+ return out;
+}
+function hitSeg(s,r){const rx=s.bx-s.ax,ry=s.by-s.ay,den=r.dx*ry-r.dy*rx;if(Math.abs(den)<1e-12)return -1;const wx=s.ax-r.x,wy=s.ay-r.y,t=(wx*ry-wy*rx)/den,u=(wx*r.dy-wy*r.dx)/den;return(t>1e-6&&u>=0&&u<=1)?t:-1}
+function hitArc(s,r){const fx=r.x-s.cx,fy=r.y-s.cy,b=fx*r.dx+fy*r.dy,c=fx*fx+fy*fy-s.r*s.r,d=b*b-c;if(d<0)return -1;const q=Math.sqrt(d);
+ for(const t of[-b-q,-b+q])if(t>1e-6){let a=Math.atan2(r.y+t*r.dy-s.cy,r.x+t*r.dx-s.cx)-s.a0;a=((a%TAU)+TAU)%TAU;if(a<=s.a1-s.a0+1e-9)return t}return -1}
+
+/* ======================= modulation ======================= */
+// w(x) in [0,1], x in cycles. The same function drives sources and detector targets.
+function wv(m,x){const fr=x-Math.floor(x);
+ switch(m.wave){case'square':return fr<(m.duty??.5)?1:0;case'pulse':return fr<(m.duty??.2)?1:0;case'triangle':return 1-Math.abs(2*fr-1);case'saw':return fr;
+  case'bits':{const b=m.bits||'10';return b[Math.min(b.length-1,Math.floor(fr*b.length))]==='1'?1:0}default:return .5-.5*Math.cos(TAU*fr)}}
+const mlen=m=>m.kind==='color'&&m.seq?m.seq.length:m.wave==='bits'?(m.bits||'10').length:1;
+const mF=m=>m.f/mlen(m); // cycles per second; a cycle is a whole bit pattern or colour sequence
+const mPer=m=>1/mF(m);
+// where the light jumps within one cycle, and whether it changes smoothly in between
+function mBreaks(m){
+ if(m.kind==='color'&&m.seq)return{bp:m.seq.map((_,i)=>i/m.seq.length),sm:0};
+ let bp=[],sm=0;switch(m.wave){case'square':case'pulse':bp=[0,m.duty??(m.wave==='pulse'?.2:.5)];break;case'bits':{const b=m.bits||'10';for(let i=0;i<b.length;i++)if(b[i]!==b[(i+b.length-1)%b.length])bp.push(i/b.length);break}case'saw':bp=[0];sm=1;break;case'triangle':bp=[0,.5];sm=1;break;default:sm=1}
+ if(m.kind==='color')bp=[0,1,2].flatMap(c=>bp.map(v=>(v+c/3)%1));
+ return{bp:bp.sort((x,y)=>x-y),sm}}
+// light leaving source q at time t: per colour band, amplitude × Stokes vector, written to o[ch*4..ch*4+3]
+function srcState(q,t,o){let a0=1,a1=1,a2=1,S1=0,S2=0;const m=q.mod;
+ if(q.pol!=null){S1=Math.cos(2*q.pol*D2R);S2=Math.sin(2*q.pol*D2R)}
+ if(m){const x=t*mF(m)+(m.phase||0);
+  if(m.kind==='color'){if(m.seq){const L=m.seq.length,c=COLV[m.seq[((Math.floor(x*L)%L)+L)%L]]||COLV.k;a0=c[0];a1=c[1];a2=c[2]}else{a0=wv(m,x);a1=wv(m,x-1/3);a2=wv(m,x-2/3)}}
+  else if(m.kind==='polar'){const g=2*((m.a0||0)+(m.span??180)*wv(m,x))*D2R;S1=Math.cos(g);S2=Math.sin(g)}
+  else a0=a1=a2=1-(m.depth??1)*(1-wv(m,x))}
+ o[0]=a0;o[1]=a0*S1;o[2]=a0*S2;o[3]=0;o[4]=a1;o[5]=a1*S1;o[6]=a1*S2;o[7]=0;o[8]=a2;o[9]=a2*S1;o[10]=a2*S2;o[11]=0;return o}
+// time average over one cycle (exact for that source, whatever its delay)
+function srcAvg(q){const o=new Float64Array(12);if(!q.mod)return srcState(q,0,o);const t=new Float64Array(12),P=mPer(q.mod),N=600;for(let i=0;i<N;i++){srcState(q,(i+.5)/N*P,t);for(let j=0;j<12;j++)o[j]+=t[j]/N}return o}
+const fmtHz=f=>(Math.abs(f-Math.round(f))<.01?Math.round(f):f<1?f.toFixed(2).replace(/0$/,''):f.toFixed(1))+' Hz';
+function mdesc(m){if(!m)return'steady';const F=fmtHz(m.f);
+ if(m.kind==='color')return m.seq?m.seq.map(c=>FNAME[c]||(c==='w'?'white':'off')).join(', ')+' steps, '+(+m.f.toFixed(2))+' per s':'hue sweep, '+fmtHz(mF(m));
+ const w=m.wave==='bits'?'bits '+(m.bits||'10')+' at '+(+m.f.toFixed(2))+' per s':WNAME[m.wave||'sine']+' '+F+(m.wave==='square'||m.wave==='pulse'?', '+Math.round((m.duty??(m.wave==='pulse'?.2:.5))*100)+'% on':'');
+ if(m.kind==='polar')return'polarization '+((m.span??180)===180&&m.wave==='saw'?'turning '+Math.round(180*m.f)+'° per s':'swinging '+(m.span??180)+'°, '+w);
+ return w+((m.depth??1)<1?', depth '+Math.round(m.depth*100)+'%':'')}
+// a waveform as an SVG path (also used on the canvas through Path2D)
+function glyphD(m,w,h,cyc){let d='';const N=Math.max(40,Math.round(w*3));for(let i=0;i<=N;i++){const x=i/N*cyc;let v=m.kind==='color'&&!m.seq?wv(m,x):wv(m,x);d+=(i?'L':'M')+(i/N*w).toFixed(1)+' '+(h-v*h).toFixed(1)}return d}
+function glyphSVG(m){const W2=52,H2=20;if(m.kind==='color'&&m.seq){const n=m.seq.length,bw=(W2-6)/n;return`<svg viewBox="0 0 ${W2} ${H2}" aria-hidden="true">${m.seq.map((c,i)=>`<rect x="${(3+i*bw).toFixed(1)}" y="3" width="${(bw-1.2).toFixed(1)}" height="14" rx="1.5" fill="rgb(${(COLV[c]||COLV.k).map(v=>Math.round(30+v*225))})"/><text x="${(3+(i+.5)*bw-.6).toFixed(1)}" y="13.5" font-size="10" font-weight="800" text-anchor="middle" fill="${c==='k'?'#e9c77f':'#1e140d'}" font-family="Archivo, sans-serif">${c==='k'?'–':c.toUpperCase()}</text>`).join('')}</svg>`}
+ if(m.kind==='color')return`<svg viewBox="0 0 ${W2} ${H2}" aria-hidden="true"><defs><linearGradient id="hue${m.f}"><stop offset="0" stop-color="#f44"/><stop offset=".33" stop-color="#4f4"/><stop offset=".66" stop-color="#46f"/><stop offset="1" stop-color="#f44"/></linearGradient></defs><rect x="4" y="6" width="44" height="8" rx="2" fill="url(#hue${m.f})"/></svg>`;
+ return`<svg viewBox="0 0 ${W2} ${H2}" aria-hidden="true"><path d="${glyphD(m,44,12,2)}" transform="translate(4 4)" fill="none" stroke="${m.kind==='polar'?'#cfd8ff':'#ffd27a'}" stroke-width="1.6"/></svg>`}
+
+/* ======================= optics ======================= */
+// Each ray carries a 4x4 Mueller matrix M (row-major, starts as identity), its optical path length s and the index n of the medium it is in.
+// The source's Stokes vector is applied only at evaluation time, so modulated polarization passes polarizers and wave plates correctly.
+const chans=q=>q.mod&&q.mod.kind==='color'?[0,1,2]:q.c==='w'?[0,1,2]:q.c==='r'?[0]:q.c==='g'?[1]:[2];
+const I16=()=>{const M=new Float64Array(16);M[0]=M[5]=M[10]=M[15]=1;return M};
+function emit(p,ch,si){const q=p.props,N=Math.max(17,Math.min(81,Math.round(q.w*1.1)+9)),c=Math.cos(p.rot),s=Math.sin(p.rot),rays=[];
+ const fs=q.mod&&q.mod.kind==='polar'?null:q.pol==null?[1,0,0,0]:[1,Math.cos(2*q.pol*D2R),Math.sin(2*q.pol*D2R),0];
+ for(let i=0;i<N;i++){const ly=-q.w/2+q.w*i/(N-1),lx=4;rays.push({x:p.x+c*lx-s*ly,y:p.y+s*lx+c*ly,dx:c,dy:s,M:I16(),s:0,n:1})}
+ return{ch,si,rays,base:1/(N-1),fs}}
+// largest power this ray can carry: exact for a fixed source polarization, else the bound over all polarizations
+const rp=(M,fs)=>fs?M[0]*fs[0]+M[1]*fs[1]+M[2]*fs[2]+M[3]*fs[3]:M[0]+Math.sqrt(M[1]*M[1]+M[2]*M[2]+M[3]*M[3]);
+const mk=(X,Y,dx,dy,M,s,n)=>{const l=Math.hypot(dx,dy);dx/=l;dy/=l;return{x:X+dx*1e-3,y:Y+dy*1e-3,dx,dy,M,s,n}};
+function mx(K,M){const o=new Float64Array(16);for(let i=0;i<4;i++){const a=K[i*4],b=K[i*4+1],c=K[i*4+2],d=K[i*4+3];for(let j=0;j<4;j++)o[i*4+j]=a*M[j]+b*M[4+j]+c*M[8+j]+d*M[12+j]}return o}
+const msc=(M,k)=>{const o=new Float64Array(16);for(let j=0;j<16;j++)o[j]=M[j]*k;return o};
+const KMIR=[RM,0,0,0,0,RM,0,0,0,0,-RM,0,0,0,0,-RM];
+const splK=R=>[R,0,0,0,0,R,0,0,0,0,-R,0,0,0,0,-R];
+function polK(ax){const c=Math.cos(2*ax*D2R),s=Math.sin(2*ax*D2R);return[.5,.5*c,.5*s,0,.5*c,.5*c*c,.5*c*s,0,.5*s,.5*c*s,.5*s*s,0,0,0,0,0]}
+function hwpK(ax){const c=Math.cos(4*ax*D2R),s=Math.sin(4*ax*D2R);return[1,0,0,0,0,c,s,0,0,s,-c,0,0,0,0,-1]}
+const fresK=(A,B,X)=>[.5*(A+B),.5*(A-B),0,0,.5*(A-B),.5*(A+B),0,0,0,0,X,0,0,0,0,X];
+function solve(rec){
+ const surfs=world(),out={tubes:[],lines:[],det:{},inc:{},rec,srcs:[],avg:[]};
+ for(const p of pieces)if(p.type==='det')out.det[p.id]={h:new Map(),lo:1e9,hi:-1e9};
+ REF=0;for(const p of pieces)if(p.type==='src')REF+=chans(p.props).length;REF=REF||1;
+ for(const p of pieces)if(p.type==='src'){const si=out.srcs.length;out.srcs.push(p);out.avg.push(srcAvg(p.props));for(const ch of chans(p.props))trace(emit(p,ch,si),surfs,out,0)}
+ for(const id in out.det){const d=out.det[id];d.hits=[...d.h.values()].map(h=>({si:h.si,ch:h.ch,s:h.w>1e-12?h.sw/h.w:h.s0,M:h.M}));delete d.h}
+ return out;
+}
+function tube(out,g,ra,rb,ta,tb,X0,Y0,X1,Y1){const P=g.base*(rp(ra.M,g.fs)+rp(rb.M,g.fs))/2;if(P<=1e-6)return;const s0=(ra.s+rb.s)/2;
+ out.tubes.push(g.si,g.ch,ra.x,ra.y,rb.x,rb.y,X0,Y0,X1,Y1,g.base,s0,s0+(ra.n*ta+rb.n*tb)/2,(ra.M[0]+rb.M[0])/2,(ra.M[1]+rb.M[1])/2,(ra.M[2]+rb.M[2])/2,(ra.M[3]+rb.M[3])/2)}
+function trace(g,surfs,out,depth){
+ const R=g.rays,n=R.length;if(n<1||depth>30||out.tubes.length>TS*40000)return;
+ let pw=0;for(const r of R)pw+=rp(r.M,g.fs);if(pw*g.base<0.002)return;
+ const hs=new Int32Array(n),ht=new Float64Array(n);
+ for(let i=0;i<n;i++){const r=R[i];let bt=1e12,bs=-1;for(let j=0;j<surfs.length;j++){const s=surfs[j],t=s.k==='s'?hitSeg(s,r):hitArc(s,r);if(t>0&&t<bt){bt=t;bs=j}}hs[i]=bs;ht[i]=bt}
+ if(out.rec)for(let i=0;i<n-1;i++)if(hs[i]!==hs[i+1]&&hs[i]>=0&&hs[i+1]>=0){const r0=R[i],r1=R[i+1],tm=Math.min(ht[i],ht[i+1]);tube(out,g,r0,r1,tm,tm,r0.x+r0.dx*tm,r0.y+r0.dy*tm,r1.x+r1.dx*tm,r1.y+r1.dy*tm)}
+ let a=0;for(let i=1;i<=n;i++)if(i===n||hs[i]!==hs[a]){if(hs[a]>=0)run(g,a,i,surfs[hs[a]],ht,surfs,out,depth);a=i}
+}
+function run(g,a,b,s,ht,surfs,out,depth){
+ const m=s.m,R=g.rays,ch=g.ch,lam=LAM[ch],hx=[],hy=[];
+ for(let i=a;i<b;i++){const r=R[i];hx.push(r.x+r.dx*ht[i]);hy.push(r.y+r.dy*ht[i])}
+ if(out.rec){for(let i=a;i<b-1;i++){const k=i-a;tube(out,g,R[i],R[i+1],ht[i],ht[i+1],hx[k],hy[k],hx[k+1],hy[k+1])}
+  if(opts.rays)for(let i=a;i<b;i++)out.lines.push(ch,R[i].x,R[i].y,hx[i-a],hy[i-a],rp(R[i].M,g.fs))}
+ if(m.t==='abs')return;
+ if(m.t==='det'){const d=out.det[m.id],ex=s.bx-s.ax,ey=s.by-s.ay,Ln=Math.hypot(ex,ey);
+  for(let i=a;i<b-1;i++){const k=i-a,ra=R[i],rb=R[i+1],P=g.base*(rp(ra.M,g.fs)+rp(rb.M,g.fs))/2,sm=(ra.s+ra.n*ht[i]+rb.s+rb.n*ht[i+1])/2;
+   // detector hits keep the full matrix; hits from the same source, band and (2 mm) path length are merged
+   const key=g.si*3+ch+':'+Math.round(sm/2);let h=d.h.get(key);if(!h){h={si:g.si,ch,M:new Float64Array(16),w:0,sw:0,s0:sm};d.h.set(key,h)}
+   for(let j=0;j<16;j++)h.M[j]+=g.base*(ra.M[j]+rb.M[j])/2;const w=g.base*(ra.M[0]+rb.M[0])/2;h.w+=w;h.sw+=w*sm;
+   if(P>2e-4)for(const kk of[k,k+1]){const u=((hx[kk]-s.ax)*ex+(hy[kk]-s.ay)*ey)/Ln;if(u<d.lo)d.lo=u;if(u>d.hi)d.hi=u}}
+  return}
+ const refl=[],tran=[];if(m.t==='polar')m.K=polK(m.ax);if(m.t==='wave')m.K=hwpK(m.ax);
+ for(let i=a;i<b;i++){const r=R[i],k=i-a,X=hx[k],Y=hy[k],M=r.M,sp=r.s+r.n*ht[i];
+  let nx,ny;if(s.k==='s'){nx=s.nx;ny=s.ny}else{nx=s.sg*(X-s.cx)/s.r;ny=s.sg*(Y-s.cy)/s.r}
+  const ent=r.dx*nx+r.dy*ny<0;if(!ent){nx=-nx;ny=-ny}
+  const ci=Math.min(1,-(r.dx*nx+r.dy*ny)),rdx=r.dx+2*ci*nx,rdy=r.dy+2*ci*ny;
+  switch(m.t){
+   case 'mirror':refl.push(mk(X,Y,rdx,rdy,mx(KMIR,M),sp,r.n));break;
+   case 'split':refl.push(mk(X,Y,rdx,rdy,mx(splK(m.R),M),sp,r.n));tran.push(mk(X,Y,r.dx,r.dy,msc(M,1-m.R),sp,r.n));break;
+   case 'filter':tran.push(mk(X,Y,r.dx,r.dy,msc(M,m.tr[ch]),sp,r.n));break;
+   case 'polar':case 'wave':tran.push(mk(X,Y,r.dx,r.dy,mx(m.K,M),sp,r.n));break;
+   case 'glass':{
+    const ng=m.A+m.B/(lam*lam),n1=ent?1:ng,n2=ent?ng:1,eta=n1/n2,kk=1-eta*eta*(1-ci*ci);
+    if(ent){const P=rp(M,g.fs)*g.base,o=out.inc[m.pid];if(!o||P>o.p)out.inc[m.pid]={p:P,deg:Math.acos(ci)/D2R,n:ng}}
+    if(kk<0){const sn2=1-ci*ci,rel=n2/n1,root=Math.sqrt(Math.max(0,sn2-rel*rel)),ds=2*Math.atan2(root,ci),dp=2*Math.atan2(root,rel*rel*ci),dl=dp-ds,c=Math.cos(dl),sd=Math.sin(dl);
+     refl.push(mk(X,Y,rdx,rdy,mx([1,0,0,0,0,1,0,0,0,0,c,sd,0,0,-sd,c],M),sp,n1));tran.push(null)}
+    else{const ct=Math.sqrt(kk),tdx=eta*r.dx+(eta*ci-ct)*nx,tdy=eta*r.dy+(eta*ci-ct)*ny,
+     rs=(n1*ci-n2*ct)/(n1*ci+n2*ct),rpp=(n2*ci-n1*ct)/(n2*ci+n1*ct),Rs=rs*rs,Rp=rpp*rpp,Ts=1-Rs,Tp=1-Rp,st=Math.sqrt(Ts*Tp);
+     refl.push(mk(X,Y,rdx,rdy,mx(fresK(Rs,Rp,rs*rpp),M),sp,n1));
+     tran.push(mk(X,Y,tdx,tdy,mx(fresK(Ts,Tp,st),M),sp,n2))}
+    break}
+  }
+ }
+ if(refl.length)trace({ch,si:g.si,base:g.base,fs:g.fs,rays:refl},surfs,out,depth+1);
+ let cur=[];for(const r of tran.concat([null])){if(r)cur.push(r);else{if(cur.length)trace({ch,si:g.si,base:g.base,fs:g.fs,rays:cur},surfs,out,depth+1);cur=[]}}
+}
+
+/* ======================= detectors ======================= */
+// time-averaged reading (exact: each source's own cycle average), used by colour, intensity, polarization and width dials
+function measure(p,o){const d=o&&o.det[p.id];if(!d)return null;const P=[0,0,0],S=[0,0,0,0];
+ for(const h of d.hits){const A=o.avg[h.si],c=h.ch*4,M=h.M;for(let i=0;i<4;i++){const v=M[i*4]*A[c]+M[i*4+1]*A[c+1]+M[i*4+2]*A[c+2]+M[i*4+3]*A[c+3];S[i]+=v;if(!i)P[h.ch]+=v}}
+ const tot=P[0]+P[1]+P[2],dop=S[0]>1e-9?Math.min(1,Math.hypot(S[1],S[2],S[3])/S[0]):0;
+ let ang=.5*Math.atan2(S[2],S[1])/D2R;if(ang<0)ang+=180;return{I:tot/REF,P,dop,ang,width:d.hi>d.lo?d.hi-d.lo:0,circ:S[0]>1e-9?S[3]/S[0]:0}}
+// instantaneous reading at time t, with the same slow-light delays the renderer uses
+const STT=new Float64Array(12);
+function detAt(d,o,t,P,S){P[0]=P[1]=P[2]=0;S[0]=S[1]=S[2]=S[3]=0;const iv=opts.slow?1/V:0;
+ for(const h of d.hits){srcState(o.srcs[h.si].props,t-h.s*iv,STT);const c=h.ch*4,M=h.M,x0=STT[c],x1=STT[c+1],x2=STT[c+2],x3=STT[c+3];
+  for(let i=0;i<4;i++){const v=M[i*4]*x0+M[i*4+1]*x1+M[i*4+2]*x2+M[i*4+3]*x3;S[i]+=v;if(!i)P[h.ch]+=v}}}
+const CNAMES=[['red',[1,0,0]],['green',[0,1,0]],['blue',[0,0,1]],['yellow',[1,1,0]],['cyan',[0,1,1]],['magenta',[1,0,1]],['white',[1,1,1]]];
+const cosv=(a,b)=>{const d=a[0]*b[0]+a[1]*b[1]+a[2]*b[2],n=Math.hypot(...a)*Math.hypot(...b);return n?d/n:0};
+const cname=v=>{if(v[0]+v[1]+v[2]<1e-6)return'none';let best='',bv=-1;for(const[n,c]of CNAMES){const k=cosv(v,c);if(k>bv){bv=k;best=n}}return best};
+const pct=x=>(x*100<10?(x*100).toFixed(1):Math.round(x*100))+'%';
+// ring buffer: per sample R, G, B intensity and Q, U, V (all divided by REF)
+const rbOK=p=>p.rb&&p.rb.a instanceof Float32Array;
+const avail=p=>rbOK(p)?Math.min(NB,tk-Math.max(editTk,p.rb.k0)):0;
+function series(p,N,ch){const x=new Float64Array(N),a=p.rb.a;for(let i=0;i<N;i++){const k=(((tk-N+i)%NB)+NB)%NB*6;x[i]=ch==null?a[k]+a[k+1]+a[k+2]:a[k+ch]}return x}
+const NBIN=48;
+function tpl(w){const T=new Float64Array(1024);for(let i=0;i<1024;i++)T[i]=wv(w,(i+.5)/1024);return T}
+const tplB=w=>{const T=tpl(w),o=new Float64Array(NBIN);for(let i=0;i<1024;i++)o[(i*NBIN/1024)|0]+=T[i]*NBIN/1024;return o};
+// 3-sample median removes one- or two-frame glitches from sweeping beams
+function med3(x){const o=new Float64Array(x.length);for(let i=0;i<x.length;i++){const a=x[Math.max(0,i-1)],b=x[i],c=x[Math.min(x.length-1,i+1)];o[i]=Math.max(Math.min(a,b),Math.min(Math.max(a,b),c))}return o}
+function prc(x,q){const y=Float64Array.from(x).sort();return y[Math.min(y.length-1,Math.max(0,Math.round(q*(y.length-1))))]}
+// fold samples x (taken at ticks t0, t0+1, ...) into phase bins at F cycles per second
+function fold(x,t0,F,ph){const s=new Float64Array(NBIN),c=new Float64Array(NBIN);for(let i=0;i<x.length;i++){let u=((t0+i)/SR*F+ph)%1;if(u<0)u+=1;const b=Math.min(NBIN-1,(u*NBIN)|0);s[b]+=x[i];c[b]++}
+ for(let b=0;b<NBIN;b++)s[b]=c[b]?s[b]/c[b]:NaN;for(let b=0;b<NBIN;b++)if(isNaN(s[b])){let k=1;while(k<NBIN&&isNaN(s[(b+k)%NBIN])&&isNaN(s[(b-k+NBIN)%NBIN]))k++;const l=s[(b-k+NBIN)%NBIN],r=s[(b+k)%NBIN];s[b]=isNaN(l)?r:isNaN(r)?l:(l+r)/2}return s}
+const vari=a=>{let m=0;for(const v of a)m+=v;m/=a.length;let q=0;for(const v of a)q+=(v-m)**2;return q/a.length};
+// best circular alignment of profile P with template bins T: correlation r and shift (bins)
+function align(P,T){const n=NBIN;let mp=0,mt=0;for(let i=0;i<n;i++){mp+=P[i];mt+=T[i]}mp/=n;mt/=n;let np=0,nt=0;for(let i=0;i<n;i++){np+=(P[i]-mp)**2;nt+=(T[i]-mt)**2}
+ const d=Math.sqrt(np*nt);let best=-2,sh=0;if(d<1e-12)return{r:0,sh:0};for(let k=0;k<n;k++){let c=0;for(let i=0;i<n;i++)c+=(P[i]-mp)*(T[(i+k)%n]-mt);if(c>best){best=c;sh=k}}return{r:best/d,sh}}
+const midShare=P=>{let lo=1e9,hi=-1e9;for(const v of P){if(v<lo)lo=v;if(v>hi)hi=v}const a=lo+.25*(hi-lo),b=lo+.75*(hi-lo);let k=0;for(const v of P)if(v>a&&v<b)k++;return k/P.length};
+const hiShare=(P,th)=>{let k=0;for(const v of P)if(v>th)k++;return k/P.length};
+let lvlPer=1;const levelPer=()=>{let P=0;for(const p of pieces)if(p.type==='src'&&p.props.mod)P=Math.max(P,mPer(p.props.mod));return P};
+const clampW=P=>Math.min(6,Math.max(2,3*P));
+// the judge: fold-and-correlate. Each goal returns pass / fail / wait; met-ness has hysteresis in judgeAll
+function judgeWave(w,x,t0){const r={},F=mF(w),ph=w.phase||0,T=tplB(w);r.mean=x.reduce((a,b)=>a+b,0)/x.length;if(r.mean<.004)return{...r,dark:1,pass:0,fail:1};
+ const lo=prc(x,.05),hi=prc(x,.95);r.m=(hi-lo)/(hi+lo||1);
+ let bv=-1,bf=F;if(w.match==='sync')bf=F;else for(let k=-40;k<=40;k++){const f=F*(1+.005*k),v=vari(fold(x,t0,f,0));if(v>bv){bv=v;bf=f}}
+ r.f=bf;r.ferr=bf/F-1;const P=fold(x,t0,bf,w.match==='sync'?ph:0);r.fid=vari(P)/(vari(x)||1);const al=align(P,T);r.r=al.r;r.sh=al.sh;
+ r.sharp=midShare(P);r.sharpT=midShare(T);r.duty=hiShare(P,(hi+lo)/2);r.dutyT=hiShare(T,.5);r.perr=w.match==='sync'?((al.sh/NBIN+.5)%1)-.5:0;
+ const dS=Math.abs(r.sharp-r.sharpT),dD=Math.abs(r.duty-r.dutyT),pe=Math.abs(r.perr),fe=Math.abs(r.ferr);
+ r.pass=r.m>=.5&&r.fid>=.8&&fe<=.05&&r.r>=.92&&dS<=.12&&dD<=.08&&pe<=.1;
+ r.fail=r.m<.4||r.fid<.7||fe>.08||r.r<.85||dS>.18||dD>.12||pe>.15;
+ r.fl=bf;let oth=null;if(r.m>=.05&&r.fid<.3){oth=otherRate(x,t0);if(oth.f)r.fl=oth.f}
+ r.why=r.m<.5?(r.m<.05?'steady':'too faint a flicker'):r.fid<.8?(oth?oth.txt:'mixed rhythms'):fe>.05?fmtHz(bf):r.r<.92?'shape '+Math.round(r.r*100)+'%':dS>.12?(r.sharp>r.sharpT?'too smooth':'too sharp'):dD>.08?Math.round(r.duty*100)+'% on':pe>.1?Math.abs(r.perr).toFixed(2)+' cycle '+(r.perr>0?'early':'late'):Math.round(r.r*100)+'% match';
+ return r}
+// when the light repeats at some other rate, name it (highest rate that explains most of the flicker)
+function otherRate(x,t0){const v=vari(x)||1;for(let f=4;f>=.25;f/=1.02){if(vari(fold(x,t0,f,0))/v>=.85){let bf=f,bv=0;for(let k=-20;k<=20;k++){const g=f*(1+.005*k),q=vari(fold(x,t0,g,0));if(q>bv){bv=q;bf=g}}return{f:bf,txt:'repeats at '+fmtHz(bf)}}}return{f:0,txt:'no clear rhythm'}}
+function judgeSteady(x){const r={};r.mean=x.reduce((a,b)=>a+b,0)/x.length;const lo=prc(x,.05),hi=prc(x,.95);r.m=(hi-lo)/(hi+lo||1);r.pass=r.mean>=.01&&r.m<=.1;r.fail=r.mean<.005||r.m>.15;r.why=r.mean<.005?'no light':'depth '+pct(r.m);return r}
+function judgePulse(x,lim){let e=0,on=x[0]>.05,first=-1,lastE=-1;for(let i=1;i<x.length;i++){if(!on&&x[i]>.05){on=true;e++;if(first<0)first=i;lastE=i}else if(on&&x[i]<.03)on=false}
+ const rate=e>1?(e-1)/((lastE-first)/SR):e/(x.length/SR),[lo,hi]=lim;return{rate,pass:rate>=lo&&rate<=hi,fail:rate<lo-.15||rate>hi+.15,why:rate.toFixed(1)+' per s'}}
+// settle time after a change: the longest path delay into this detector
+function settle(p){const d=OUT&&OUT.det[p.id];if(!d||!opts.slow)return 0;let s=0;for(const h of d.hits)if(h.M[0]>1e-4&&h.s>s)s=h.s;return s/V}
+function judgeAll(p,dt){const sp=p.props.spec||{};if(!rbOK(p))return;const tm=p.tm||(p.tm={});
+ const start=Math.max(editTk+Math.ceil(settle(p)*SR),p.rb.k0),av=Math.max(0,Math.min(NB,tk-start));
+ const goals=[];if(sp.wave)goals.push(['wave',clampW(mPer(sp.wave)),mPer(sp.wave)]);if(sp.steady)goals.push(['steady',clampW(lvlPer||.7),lvlPer||.7]);if(sp.pulse)goals.push(['pulse',3,0]);
+ for(const[g,Wd,per]of goals){const need=g==='pulse'?SR:Math.round(Wd*SR),st=tm[g]||(tm[g]={met:false,passT:0,failT:0});
+  if(av<need){st.wait=av/need;st.passT=0;st.failT=0;st.hold=Math.max(1.5,2*per);continue}
+  const N=g==='pulse'?Math.min(av,3*SR):need,x=med3(series(p,N,g==='wave'?sp.wave.ch:null)),r=g==='wave'?judgeWave(sp.wave,x,tk-N):g==='steady'?judgeSteady(x):judgePulse(x,sp.pulse);
+  st.wait=null;st.r=r;st.hold=Math.max(1.5,2*(g==='pulse'?(r.rate>0?1/r.rate:1):per));
+  st.passT=r.pass?st.passT+dt:0;st.failT=r.fail?st.failT+dt:0;
+  if(!st.met&&st.passT>=st.hold)st.met=true;if(st.met&&st.failT>=.5){st.met=false;st.passT=0}}}
+function wdesc(w){return(w.wave==='bits'?'bits '+w.bits:WNAME[w.wave||'sine'])+' '+fmtHz(mF(w))+(w.wave==='square'||w.wave==='pulse'?', '+Math.round((w.duty??(w.wave==='pulse'?.2:.5))*100)+'% on':'')+(w.ch!=null?', '+['red','green','blue'][w.ch]+' only':'')+(w.match==='sync'?', in step with the clock':'')}
+const ring=f=>`<svg class="ring" viewBox="0 0 14 14" aria-hidden="true"><circle cx="7" cy="7" r="5" fill="none" stroke="#4a3424" stroke-width="2.4"/><circle cx="7" cy="7" r="5" fill="none" stroke="#8fe6a8" stroke-width="2.4" stroke-dasharray="${(f*31.4).toFixed(1)} 40" transform="rotate(-90 7 7)"/></svg>`;
+function tgot(st){if(!st)return'–';if(st.wait!=null)return'measuring '+Math.round(st.wait*100)+'%';const r=st.r;if(r.dark)return'no light';return(st.met?'':ring(Math.min(1,st.passT/st.hold)))+r.why}
+function checks(p,m){const sp=p.props.spec||{},out=[];if(!m)return out;const tm=p.tm||{};
+ if(sp.rgb){const c=cosv(m.P,sp.rgb);out.push({k:'Colour',want:cname(sp.rgb),got:cname(m.P),ok:c>.93&&m.I>.005})}
+ if(sp.min!=null||sp.max!=null){const lo=sp.min??0,hi=sp.max??1,mod=pieces.some(q=>q.type==='src'&&q.props.mod);out.push({k:mod?'Mean intensity':'Intensity',want:(sp.max!=null?pct(lo)+'–'+pct(hi):'≥ '+pct(lo)),got:pct(m.I),ok:m.I>=lo&&m.I<=hi})}
+ if(sp.pol){let df=Math.abs(m.ang-sp.pol.ang)%180;df=Math.min(df,180-df);out.push({k:'Polarization',want:(sp.pol.ang===0?'upright':sp.pol.ang+'°')+', ≥'+Math.round(sp.pol.dop*100)+'% pure',got:(m.I>.001?Math.round(m.ang)+'°, '+Math.round(m.dop*100)+'%':'no light'),ok:m.I>.001&&df<=sp.pol.tol&&m.dop>=sp.pol.dop})}
+ if(sp.width)out.push({k:'Width',want:sp.width[0]+'–'+sp.width[1]+' mm',got:m.width.toFixed(0)+' mm',ok:m.width>=sp.width[0]&&m.width<=sp.width[1]});
+ if(sp.pulse)out.push({k:'Pulse rate',want:sp.pulse[0]+'–'+sp.pulse[1]+' per s',got:tgot(tm.pulse),ok:!!tm.pulse?.met});
+ if(sp.wave)out.push({k:'Rhythm',want:wdesc(sp.wave),got:tgot(tm.wave),ok:!!tm.wave?.met});
+ if(sp.steady)out.push({k:'Steady',want:'flicker depth ≤ 10%',got:tgot(tm.steady),ok:!!tm.steady?.met});
+ return out}
+function readouts(m,p){const sp=p.props.spec||{};const rows=[];
+ if(!Object.keys(sp).length&&m){rows.push({k:'Intensity',got:pct(m.I)},{k:'Colour',got:cname(m.P)},{k:'Polarization',got:m.I>.001?Math.round(m.ang)+'°, '+Math.round(m.dop*100)+'% pure':'–'},{k:'Width',got:m.width.toFixed(1)+' mm'})}
+ return rows}
+
+/* ======================= level loading ======================= */
+function mkPiece(t,extra){const p={id:nid++,type:t.type,x:t.x??500,y:t.y??320,rot:(t.rot||0),props:JSON.parse(JSON.stringify({...DEF[t.type],...(t.props||{})})),fixed:!t.free&&t.fixed!==false,tray:extra?.tray??null};return p}
+function load(id,keep){
+ lvl=LEVELS.find(l=>l.id===id)||LEVELS[0];nid=1;drawMs.length=0;sel=null;simT=0;solvedT=0;tk=0;editTk=0;lastSig='';detKey='';
+ pieces=lvl.fixed.map(f=>mkPiece(f));lvlPer=levelPer();
+ setSlow();
+ if(lvl.place==='spectrum')placeSpectrum();
+ lvl.tray.forEach((t,i)=>t.idx=i);
+ for(const p of pieces)if(p.type==='table')p.vel=0;
+ document.querySelectorAll('#levels button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.id===lvl.id));
+ document.getElementById('lvnote').innerHTML=lvl.note;
+ document.getElementById('solve').hidden=!lvl.sol;
+ renderTray();renderSel();renderSrcs();dirty=true;
+}
+function placeSpectrum(){
+ // put the three detectors where the solution's colours land on the floor wall (computed by the solver itself)
+ const dets=pieces.filter(p=>p.type==='det');dets.forEach(d=>{d.x=-500;d.y=-500});
+ const pr=mkPiece({type:'prism',...lvl.sol[0],rot:lvl.sol[0].rot*D2R,props:{A:1.6,B:.03}});pieces.push(pr);
+ const surfs=world(),src=pieces.find(p=>p.type==='src');
+ dets.forEach((d,ch)=>{const out={tubes:[],lines:[],det:{},inc:{},rec:true,srcs:[src]};trace(emit(src,ch,0),surfs,out,0);
+  let sx=0,sw=0;const T=out.tubes;for(let i=0;i<T.length;i+=TS){if(T[i+7]>H-1&&T[i+9]>H-1){const Y=H-34,xa=T[i+6]-(T[i+7]-Y)*(T[i+6]-T[i+2])/(T[i+7]-T[i+3]),xb=T[i+8]-(T[i+9]-Y)*(T[i+8]-T[i+4])/(T[i+9]-T[i+5]);const wt=(T[i+10]*T[i+13])**4;sx+=(xa+xb)/2*wt;sw+=wt}}
+  d.x=sw?sx/sw:600+ch*40;d.y=H-34});
+ pieces.splice(pieces.indexOf(pr),1);
+}
+// slow light: the player's choice, except in levels that need it
+let userSlow=false;
+function setSlow(){const need=!!lvl.needSlow,e=document.getElementById('slow');opts.slow=need||userSlow;e.checked=opts.slow;e.disabled=need;document.getElementById('slowl').classList.toggle('off',need);document.getElementById('slowl').title=need?'This level needs slow light':''}
+function showSolution(){
+ if(!lvl.sol)return;pieces=pieces.filter(p=>p.fixed);
+ for(const s of lvl.sol){const ti=lvl.tray.find(t=>t.type===s.type&&(!t.props||!s.props||JSON.stringify(t.props.c)===JSON.stringify(s.props.c)));
+  const p=mkPiece({...s,rot:s.rot*D2R,props:{...(ti?.props||{}),...(s.props||{})}},{tray:ti?ti.idx:null});p.fixed=false;pieces.push(p);attach(p)}
+ if(lvl.solSpin){const t=pieces.find(p=>p.type==='table');if(t)t.vel=lvl.solSpin}
+ sel=null;renderTray();renderSel();dirty=true;
+}
+function attach(p){p.on=null;for(const t of pieces)if(t.type==='table'&&Math.hypot(p.x-t.x,p.y-t.y)<t.props.r-10){p.on=t.id;const c=Math.cos(-t.rot),s=Math.sin(-t.rot),dx=p.x-t.x,dy=p.y-t.y;p.lx=c*dx-s*dy;p.ly=s*dx+c*dy;p.lrot=p.rot-t.rot}}
+function follow(){for(const p of pieces)if(p.on){const t=pieces.find(q=>q.id===p.on);if(!t)continue;const c=Math.cos(t.rot),s=Math.sin(t.rot);p.x=t.x+c*p.lx-s*p.ly;p.y=t.y+s*p.lx+c*p.ly;p.rot=t.rot+p.lrot}}
+
+/* ======================= tray & panels ======================= */
+function icon(t,props){const c=t==='filter'?FCOL[props?.c||'r']:'#bfe6ff';
+ const g={mirror:'<rect x="17" y="2" width="6" height="26" rx="1" fill="#dfe6ea" stroke="#8a6a3a"/>',split:'<rect x="17" y="2" width="6" height="26" fill="#9fc7e0" opacity=".7" stroke="#dfe6ea" stroke-dasharray="3 2"/>',
+  lens:'<path d="M20 2 Q30 15 20 28 Q10 15 20 2Z" fill="#bfe6ff" opacity=".45" stroke="#e8f6ff"/>',concave:'<path d="M14 2 H26 Q20 15 26 28 H14 Q20 15 14 2Z" fill="#bfe6ff" opacity=".45" stroke="#e8f6ff"/>',
+  prism:'<path d="M20 2 L34 27 H6Z" fill="#fff3c4" opacity=".45" stroke="#fff6dc"/>',rprism:'<path d="M8 4 L32 28 H8Z" fill="#bfe6ff" opacity=".45" stroke="#e8f6ff"/>',
+  slab:'<rect x="6" y="10" width="28" height="10" fill="#bfe6ff" opacity=".45" stroke="#e8f6ff"/>',block:'<rect x="15" y="4" width="10" height="22" rx="1" fill="#3a2414" stroke="#8a5a32"/>',
+  filter:`<rect x="17" y="3" width="6" height="24" fill="${c}" opacity=".8"/>`,polar:'<rect x="17" y="3" width="6" height="24" fill="#555"/><circle cx="31" cy="15" r="6" fill="none" stroke="#ddd"/><path d="M31 9 V21" stroke="#ddd"/>',
+  wave:'<rect x="17" y="3" width="6" height="24" fill="#8a7ab8"/><text x="31" y="19" font-size="10" fill="#ddd" text-anchor="middle">λ/2</text>',det:'<rect x="12" y="6" width="18" height="18" rx="2" fill="#b88a3e"/><rect x="28" y="9" width="3" height="12" fill="#222"/>'}[t]||'';
+ return`<svg viewBox="0 0 40 30" aria-hidden="true">${g}</svg>`}
+function trayLeft(t){return t.n===Infinity?Infinity:t.n-pieces.filter(p=>p.tray===t.idx).length}
+function trayLabel(t){return t.type==='filter'?FNAME[t.props?.c||'r']+' filter':NAMES[t.type]}
+function renderTray(){const el=document.getElementById('tray');
+ el.innerHTML=lvl.tray.map(t=>{const left=trayLeft(t);return`<button class="ti" data-i="${t.idx}" ${left<=0?'disabled':''} aria-label="${trayLabel(t)}">${icon(t.type,t.props)}<span>${trayLabel(t)}</span>${left===Infinity?'':`<b>${left}</b>`}</button>`}).join('')||'<p class="small">Empty.</p>'}
+const MFMT={f:v=>v.toFixed(1)+' per s',duty:v=>Math.round(v*100)+'% on',phase:v=>v.toFixed(2)+' cycle',depth:v=>Math.round(v*100)+'%',a0:v=>v+'°',span:v=>v+'°'};
+const srcName=q=>q.mod&&q.mod.kind==='color'?'Colour laser':(q.c==='w'?'White':FNAME[q.c][0].toUpperCase()+FNAME[q.c].slice(1))+' laser';
+function wallName(p){return p.x<1?'the left wall':p.x>W-1?'the right wall':p.y<1?'the top wall':p.y>H-1?'the bottom wall':'the board'}
+// sandbox controls for a source's rhythm
+function modUI(q){const m=q.mod,k=m?m.kind:'none';
+ const sl=(id,key,lab,mn,mx,st)=>`<div class="row"><label for="${id}">${lab}</label><input type="range" id="${id}" min="${mn}" max="${mx}" step="${st}" value="${m[key]??(key==='duty'?(m.wave==='pulse'?.2:.5):key==='depth'?1:key==='span'?180:0)}"><output>${MFMT[key](m[key]??(key==='duty'?(m.wave==='pulse'?.2:.5):key==='depth'?1:key==='span'?180:0))}</output></div>`;
+ let h=`<div class="row"><label for="mK">Rhythm</label><select id="mK">${[['none','steady'],['intensity','brightness'],['color','colour'],['polar','polarization angle']].map(([v,n])=>`<option value="${v}" ${v===k?'selected':''}>${n}</option>`).join('')}</select></div>`;
+ if(!m)return h;
+ if(m.kind==='color'){const sv=m.seq?m.seq.join(''):'hue';h+=`<div class="row"><label for="mQ">Colours</label><select id="mQ">${[['rgbk','red, green, blue, off'],['rgb','red, green, blue'],['rg','red, green'],['rygcbm','six colours'],['wk','white, off'],['hue','smooth hue sweep']].map(([v,n])=>`<option value="${v}" ${v===sv?'selected':''}>${n}</option>`).join('')}</select></div>`}
+ if(!(m.kind==='color'&&m.seq))h+=`<div class="row"><label for="mW">Wave</label><select id="mW">${Object.keys(WNAME).map(v=>`<option value="${v}" ${v===(m.wave||'sine')?'selected':''}>${WNAME[v]}</option>`).join('')}</select></div>`;
+ const seqm=m.kind==='color'&&m.seq,fmax=seqm?3:m.wave==='bits'?5:2.5;if(m.f>fmax)m.f=fmax;
+ h+=sl('mF','f',seqm?'Steps':m.wave==='bits'?'Bits':'Cycles',.2,fmax,.1);
+ if(m.wave==='bits'&&!(m.kind==='color'&&m.seq))h+=`<div class="row"><label for="mB">Pattern</label><input type="text" id="mB" value="${m.bits||'10'}" maxlength="16" inputmode="numeric" autocomplete="off" spellcheck="false"></div>`;
+ if((m.wave==='square'||m.wave==='pulse')&&!(m.kind==='color'&&m.seq))h+=sl('mD','duty','Duty',.05,.95,.05);
+ h+=sl('mPh','phase','Phase',0,1,.05);
+ if(m.kind==='intensity')h+=sl('mDp','depth','Depth',0,1,.05);
+ if(m.kind==='polar')h+=sl('mA0','a0','Start',0,180,5)+sl('mSp','span','Swing',0,180,5);
+ return h+`<p class="small">Capped for flashing safety: 2.5 cycles, 3 colour steps or 5 bits per second.</p>`}
+function renderSrcs(){const ss=pieces.filter(p=>p.type==='src'&&p.props.mod),el=document.getElementById('srcs');document.getElementById('srcp').hidden=!ss.length;
+ const h=ss.map(p=>`<div class="srow">${glyphSVG(p.props.mod)}<span><b>${srcName(p.props)}</b> from ${wallName(p)}: ${mdesc(p.props.mod)}</span></div>`).join('');if(el._h!==h){el.innerHTML=h;el._h=h}}
+function renderSel(){const el=document.getElementById('sel'),p=sel;
+ if(!p){el.innerHTML='<h3>Selected piece</h3><p class="small">Tap a piece on the board to adjust it.</p>';return}
+ const nm=p.type==='filter'?FNAME[p.props.c]+' filter':NAMES[p.type];let h=`<h3>${nm}</h3>`;
+ const deg=((p.rot/D2R)%360+360)%360;
+ if(!p.fixed)h+=`<div class="row"><label>Position</label><output>x ${Math.round(p.x)} mm, y ${Math.round(p.y)} mm</output></div>`;
+ if(!p.fixed||lvl.sandbox)h+=`<div class="row"><label>Rotation</label><output>${deg.toFixed(1)}°</output><button data-nudge="-1">−1°</button><button data-nudge="-0.1">−0.1</button><button data-nudge="0.1">+0.1</button><button data-nudge="1">+1°</button></div>`;
+ if(isGlass(p.type)){const inc=OUT&&OUT.inc[p.id];const n=p.props.A+p.props.B/(.53*.53);
+  h+=`<p class="small">Index n = ${n.toFixed(3)} (green)${p.props.B>.01?', strong dispersion':''}. Brewster angle ${(Math.atan(n)/D2R).toFixed(1)}°, critical angle ${(Math.asin(1/n)/D2R).toFixed(1)}°.</p>`;
+  h+=`<p class="small">Beam hits it at <b style="color:var(--ink)">${inc?inc.deg.toFixed(1)+'°':'–'}</b> from the normal.</p>`;
+  if(lvl.sandbox)h+=`<div class="row"><label for="pA">Index</label><input type="range" id="pA" min="1.3" max="2" step="0.01" value="${p.props.A}"><output>${p.props.A.toFixed(2)}</output></div><div class="row"><label for="pB">Dispersion</label><input type="range" id="pB" min="0" max="0.04" step="0.001" value="${p.props.B}"><output>${p.props.B.toFixed(3)}</output></div>`}
+ if(p.type==='polar'||p.type==='wave')h+=`<div class="row"><label for="pAx">Axis dial</label><input type="range" id="pAx" min="0" max="180" step="${opts.snap?15:1}" value="${p.props.ax}" ${p.fixed&&!lvl.sandbox?'disabled':''}><output>${p.props.ax}°</output></div><p class="small">0° passes upright (s) light, 90° passes sideways (p) light.</p>`;
+ if(p.type==='block'&&lvl.sandbox)h+=`<div class="row"><label for="pH">Height</label><input type="range" id="pH" min="6" max="80" step="1" value="${p.props.h}"><output>${p.props.h} mm</output></div>`;
+ if(p.type==='filter'&&lvl.sandbox)h+=`<div class="row"><label for="pC">Colour</label><select id="pC">${Object.keys(FILT).map(k=>`<option value="${k}" ${k===p.props.c?'selected':''}>${FNAME[k]}</option>`).join('')}</select></div>`;
+ if(p.type==='src'){const q=p.props;h+=`<p class="small">${srcName(q)}, ${q.mod&&q.mod.kind==='polar'?'polarized':q.pol==null?'unpolarized':'polarized at '+q.pol+'°'}. Rhythm: <b style="color:var(--ink)">${mdesc(q.mod)}</b>.</p>`}
+ if(p.type==='src'&&lvl.sandbox)h+=`<div class="row"><label for="pS">Light</label><select id="pS">${[['w','white'],['r','red'],['g','green'],['b','blue']].map(([k,n])=>`<option value="${k}" ${k===p.props.c?'selected':''}>${n}</option>`).join('')}</select></div><div class="row"><label for="pW">Width</label><input type="range" id="pW" min="4" max="70" step="1" value="${p.props.w}"><output>${p.props.w} mm</output></div><div class="row"><label for="pP">Polarized</label><select id="pP">${[['u','unpolarized'],['0','upright 0°'],['45','45°'],['90','sideways 90°']].map(([k,n])=>`<option value="${k}" ${(p.props.pol==null?'u':String(p.props.pol))===k?'selected':''}>${n}</option>`).join('')}</select></div>`+modUI(p.props);
+ if(p.type==='table')h+=`<p class="small">Spinning at ${(p.vel/TAU).toFixed(2)} turns per second. Flick the rim to change it; tap to stop.</p>`;
+ if(!p.fixed)h+=`<div class="row"><button id="pRm">Put back in box</button></div>`;
+ el.innerHTML=h;
+ const bind=(id,f)=>{const e=document.getElementById(id);if(e)e.addEventListener('input',()=>{f(e.value);dirty=true;const o=e.nextElementSibling;if(o&&o.tagName==='OUTPUT')o.textContent=e.value+(id==='pAx'?'°':id==='pH'||id==='pW'?' mm':'')})};
+ bind('pA',v=>p.props.A=+v);bind('pB',v=>p.props.B=+v);bind('pAx',v=>p.props.ax=+v);bind('pH',v=>p.props.h=+v);bind('pW',v=>p.props.w=+v);
+ const chg=(id,f)=>{const e=document.getElementById(id);if(e)e.addEventListener('change',()=>{f(e.value);dirty=true})};
+ chg('pC',v=>p.props.c=v);chg('pS',v=>{p.props.c=v;renderSrcs()});chg('pP',v=>p.props.pol=v==='u'?null:+v);
+ if(p.type==='src'&&lvl.sandbox){const q=p.props,re=()=>{renderSel();renderSrcs()};
+  chg('mK',v=>{q.mod=v==='none'?null:v==='color'?{kind:v,seq:['r','g','b'],wave:'sine',f:1}:v==='polar'?{kind:v,wave:'saw',f:1,a0:0,span:180}:{kind:v,wave:'sine',f:1,duty:.5,depth:1};re()});
+  chg('mQ',v=>{if(v==='hue')delete q.mod.seq;else q.mod.seq=v.split('');re()});chg('mW',v=>{q.mod.wave=v;if(v==='bits'&&!q.mod.bits)q.mod.bits='1011000';re()});
+  for(const[id,key]of[['mF','f'],['mD','duty'],['mPh','phase'],['mDp','depth'],['mA0','a0'],['mSp','span']]){const e=document.getElementById(id);if(e)e.addEventListener('input',()=>{q.mod[key]=+e.value;dirty=true;e.nextElementSibling.textContent=MFMT[key](+e.value);renderSrcs()})}
+  const eb=document.getElementById('mB');if(eb)eb.addEventListener('input',()=>{const v=eb.value.replace(/[^01]/g,'').slice(0,16);if(v!==eb.value)eb.value=v;q.mod.bits=v.length>1?v:'10';dirty=true;renderSrcs()})}
+ el.querySelectorAll('[data-nudge]').forEach(b=>b.addEventListener('click',()=>{p.rot+=(+b.dataset.nudge)*D2R;if(p.on)p.lrot+=(+b.dataset.nudge)*D2R;dirty=true;renderSel()}));
+ const rm=document.getElementById('pRm');if(rm)rm.addEventListener('click',()=>{pieces=pieces.filter(q=>q!==p);sel=null;renderTray();renderSel();dirty=true});
+}
+const showScope=p=>pieces.some(q=>(q.type==='src'&&q.props.mod)||q.type==='table')||!!(p.props.spec&&(p.props.spec.wave||p.props.spec.steady||p.props.spec.pulse));
+function renderDets(){const el=document.getElementById('dets'),ds=pieces.filter(p=>p.type==='det');
+ const key=lvl.id+'|'+ds.map(p=>p.id+(showScope(p)?'s':'')).join(',');
+ if(key!==detKey){detKey=key;el.innerHTML=ds.length?ds.map(p=>`<div class="det" data-id="${p.id}"><h4><span class="lamp"></span>Detector ${p.props.label}</h4><div class="crit"></div>${showScope(p)?'<canvas class="scope" aria-hidden="true"></canvas>':''}</div>`).join('')+(ds.some(showScope)?'<p class="legend">Each scope folds the last few seconds at the rhythm’s period, so a steady rhythm stands still, two cycles wide. Solid line: what the detector wants. Dashed lines: the light arriving, lettered R, G, B by colour band. A ring fills while a goal holds.</p>':''):'<p class="small">No detectors yet. Drop one from the box to measure a beam.</p>'}
+ for(const p of ds){const box=el.querySelector(`.det[data-id="${p.id}"]`);if(!box)continue;const m=measure(p,OUT),cs=checks(p,m),ok=cs.length&&cs.every(c=>c.ok),ro=readouts(m,p);
+  const h=cs.map(c=>`<span class="k">${c.k}</span><span>${c.want}</span><span class="v ${c.ok?'y':'n'}">${c.got}</span>`).join('')+ro.map(c=>`<span class="k">${c.k}</span><span></span><span class="v">${c.got}</span>`).join('');
+  const cr=box.children[1];if(cr._h!==h){cr.innerHTML=h;cr._h=h}box.querySelector('.lamp').classList.toggle('on',!!ok);
+  const sc=box.querySelector('canvas');if(sc)drawScope(p,sc)}}
+// green-CRT oscilloscope. The light is folded at the rhythm's period, so the trace stands still like a triggered scope.
+// Target: solid engraved line. Live light: dashed, in its band colours, lettered R/G/B. Sync goals add a clock dial.
+function drawScope(p,c){const r=c.getBoundingClientRect(),d=Math.min(2,window.devicePixelRatio||1),Wc=Math.round(r.width*d),Hc=Math.round(r.height*d);if(!Wc||!Hc)return;if(c.width!==Wc||c.height!==Hc){c.width=Wc;c.height=Hc}
+ const g=c.getContext('2d'),pad=6*d;g.setTransform(1,0,0,1,0,0);g.globalCompositeOperation='source-over';g.setLineDash([]);
+ const bg=g.createRadialGradient(Wc/2,Hc/2,Hc*.2,Wc/2,Hc/2,Wc*.6);bg.addColorStop(0,'#0b2414');bg.addColorStop(1,'#040c07');g.fillStyle=bg;g.fillRect(0,0,Wc,Hc);
+ const sp=p.props.spec||{},tm=p.tm||{},have=rbOK(p)?Math.min(NB,tk-p.rb.k0):0;
+ let F=0,ph=0,T=null,sync=false;
+ let FL=0;if(sp.wave){const w=sp.wave,rr=tm.wave&&tm.wave.r;sync=w.match==='sync';T=tplB(w);F=mF(w);FL=rr&&rr.fl&&!sync?rr.fl:F;ph=sync?w.phase||0:0}
+ else if(sp.pulse){const rr=tm.pulse&&tm.pulse.r;F=rr&&rr.rate>.3?rr.rate:0}else F=lvlPer?1/lvlPer:0;
+ const x0=sync?Hc:0,PW=Wc-x0-16*d;
+ g.strokeStyle='rgba(120,255,160,.1)';g.lineWidth=1;g.beginPath();for(let i=0;i<=4;i++){const x=Math.round(x0+PW*i/4)+.5;g.moveTo(x,0);g.lineTo(x,Hc)}for(let j=1;j<4;j++){const y=Math.round(Hc*j/4)+.5;g.moveTo(x0,y);g.lineTo(x0+PW,y)}g.stroke();
+ if(have<4)return;
+ const N=Math.min(have,Math.round(clampW(F?1/F:2)*SR)),t0=tk-N,S=[0,1,2].map(ch=>series(p,N,ch)),tot=S[0].map((v,i)=>v+S[1][i]+S[2][i]);
+ let mx=0;for(const v of tot)if(v>mx)mx=v;const tg=Math.max(.02,mx*1.15);p.scY=p.scY?p.scY+(tg-p.scY)*.2:tg;const ys=p.scY,Y=v=>Hc-pad-Math.min(1.05,v/ys)*(Hc-2*pad);
+ const cm=S.map(a=>a.reduce((m,v)=>Math.max(m,v),0));
+ if(!F){// nothing to fold at: plain scrolling trace
+  g.globalCompositeOperation='lighter';g.lineWidth=1.6*d;g.setLineDash([5*d,3*d]);for(let ch=0;ch<3;ch++){if(cm[ch]<ys*.01)continue;g.strokeStyle=`rgba(${CHC[ch]},.95)`;g.beginPath();S[ch].forEach((v,i)=>{const X=x0+PW*(i/(N-1));i?g.lineTo(X,Y(v)):g.moveTo(X,Y(v))});g.stroke()}
+  if(sp.pulse){g.globalCompositeOperation='source-over';g.setLineDash([]);g.strokeStyle='rgba(170,255,190,.5)';g.lineWidth=1.5*d;g.beginPath();g.moveTo(x0,Y(.05));g.lineTo(x0+PW,Y(.05));g.stroke()}
+  g.setLineDash([]);g.globalCompositeOperation='source-over';return}
+ FL=FL||F;const P=S.map(a=>fold(a,t0,FL,ph)),Pt=fold(tot,t0,FL,ph),near=Math.abs(FL/F-1)<.1,sh=T&&!sync&&near?align(Pt,T).sh:0,rt=FL/F;
+ const X=u=>x0+PW*u/2; // two cycles across the screen
+ const eng=(f)=>{g.setLineDash([]);g.lineWidth=2.2*d;g.strokeStyle='rgba(0,0,0,.7)';g.save();g.translate(0,1.2*d);f();g.stroke();g.restore();g.strokeStyle='rgba(175,255,195,.62)';f();g.stroke()};
+ if(T){let lo=1e9,hi=-1e9;for(const v of Pt){if(v<lo)lo=v;if(v>hi)hi=v}if(hi-lo<.004){lo=0;hi=ys*.8}
+  eng(()=>{g.beginPath();for(let k=0;k<=2*NBIN;k++){const v=lo+(hi-lo)*T[k%NBIN];const xx=X(k/NBIN);k?g.lineTo(xx,Y(v)):g.moveTo(xx,Y(v));if(k<2*NBIN){const v2=lo+(hi-lo)*T[(k+1)%NBIN];if(Math.abs(v2-v)>(hi-lo)*.5)g.lineTo(X((k+1)/NBIN),Y(v))}}})}
+ if(sp.steady){let m=0;for(const v of tot)m+=v;m/=N;const b=.1/(1+.1)*2*m/2*2;g.fillStyle='rgba(150,255,180,.08)';g.fillRect(x0,Y(m*1.1),PW,Y(m*.9)-Y(m*1.1));eng(()=>{g.beginPath();g.moveTo(x0,Y(m));g.lineTo(x0+PW,Y(m))})}
+ if(sp.pulse)eng(()=>{g.beginPath();g.moveTo(x0,Y(.05));g.lineTo(x0+PW,Y(.05))});
+ // live, folded: dashed, shifted so it lines up with the target when the shape matches
+ g.globalCompositeOperation='lighter';g.lineWidth=1.7*d;g.setLineDash([5*d,3*d]);g.lineJoin='round';const labs=[];
+ for(let ch=0;ch<3;ch++){if(cm[ch]<ys*.02)continue;g.strokeStyle=`rgba(${CHC[ch]},.95)`;g.shadowColor=`rgba(${CHC[ch]},.7)`;g.shadowBlur=3*d;g.beginPath();
+  const at=k=>P[ch][((Math.floor(k*rt+1e-9)-sh)%NBIN+NBIN)%NBIN];for(let k=0;k<=2*NBIN;k++){const v=at(k);const xx=X(k/NBIN);k?g.lineTo(xx,Y(v)):g.moveTo(xx,Y(v))}g.stroke();labs.push([ch,Y(at(2*NBIN))])}
+ g.shadowBlur=0;g.setLineDash([]);g.globalCompositeOperation='source-over';
+ labs.sort((a,b)=>a[1]-b[1]);for(let i=1;i<labs.length;i++)if(labs[i][1]-labs[i-1][1]<10*d)labs[i][1]=labs[i-1][1]+10*d;
+ g.font=`700 ${10*d}px Archivo, sans-serif`;g.textAlign='left';g.textBaseline='middle';for(const[ch,y]of labs){g.fillStyle=`rgb(${CHC[ch]})`;g.fillText('RGB'[ch],x0+PW+4*d,Math.max(6*d,Math.min(Hc-6*d,y)))}
+ // sweep: where the phase is now (slow, low contrast)
+ const un=((tk/SR*FL+ph)%1+1)%1,xs=X(1+((un+sh/NBIN)%1)/rt%1);g.strokeStyle='rgba(175,255,195,.18)';g.lineWidth=1.5*d;g.beginPath();g.moveTo(xs,0);g.lineTo(xs,Hc);g.stroke();
+ if(sync){const R=Hc/2-5*d,cx=Hc/2,cy=Hc/2,pe=tm.wave&&tm.wave.r?tm.wave.r.perr:0;g.strokeStyle='#6b4a22';g.lineWidth=2*d;g.beginPath();g.arc(cx,cy,R,0,TAU);g.stroke();
+  for(let i=0;i<8;i++){const a=i*TAU/8;g.strokeStyle='rgba(175,255,195,.3)';g.lineWidth=1;g.beginPath();g.moveTo(cx+Math.sin(a)*R*.8,cy-Math.cos(a)*R*.8);g.lineTo(cx+Math.sin(a)*R,cy-Math.cos(a)*R);g.stroke()}
+  g.strokeStyle='rgba(175,255,195,.75)';g.lineWidth=2.4*d;g.beginPath();g.moveTo(cx,cy);g.lineTo(cx,cy-R*.85);g.stroke();
+  const a=pe*TAU;g.setLineDash([3*d,2*d]);g.strokeStyle='#ffd27a';g.lineWidth=1.8*d;g.beginPath();g.moveTo(cx,cy);g.lineTo(cx+Math.sin(a)*R*.75,cy-Math.cos(a)*R*.75);g.stroke();g.setLineDash([])}}
+
+/* ======================= rendering ======================= */
+let dpr=1,cw=0,chh=0,s=1,floor=null,lastQuads=0;const sc=document.createElement('canvas'),scx=sc.getContext('2d'),BC={};const bc=document.createElement('canvas'),bx=bc.getContext('2d'),b1=document.createElement('canvas'),b1x=b1.getContext('2d'),b2=document.createElement('canvas'),b2x=b2.getContext('2d'),h2=document.createElement('canvas'),h2x=h2.getContext('2d'),h8=document.createElement('canvas'),h8x=h8.getContext('2d');
+const STY=[0,1,2].map(ch=>Array.from({length:65},(_,i)=>`rgba(${CHC[ch]},${(i/64).toFixed(3)})`));
+function resize(){const r=stage.getBoundingClientRect();dpr=Math.min(2,window.devicePixelRatio||1);cw=Math.round(r.width*dpr);chh=Math.round(r.height*dpr);if(!cw||!chh)return;
+ cv.width=bc.width=cw;cv.height=bc.height=chh;h2.width=Math.ceil(cw/2);h2.height=Math.ceil(chh/2);b1.width=Math.ceil(cw/4);b1.height=Math.ceil(chh/4);h8.width=Math.ceil(cw/8);h8.height=Math.ceil(chh/8);b2.width=Math.ceil(cw/16);b2.height=Math.ceil(chh/16);s=cw/(W+2*FR);floor=makeFloor();dirty=true}
+function rnd(seed){let x=seed;return()=>(x=x*16807%2147483647)/2147483647}
+function makeFloor(){const c=document.createElement('canvas');c.width=cw;c.height=chh;const g=c.getContext('2d');g.setTransform(s,0,0,s,0,0);const r=rnd(7);
+ // frame
+ let gr=g.createLinearGradient(0,0,0,H+2*FR);gr.addColorStop(0,'#8a5a33');gr.addColorStop(1,'#6a4224');g.fillStyle=gr;g.fillRect(0,0,W+2*FR,H+2*FR);
+ for(let i=0;i<120;i++){g.strokeStyle=`rgba(${r()<.5?'40,20,8':'190,140,90'},${.08+r()*.1})`;g.lineWidth=.6+r()*1.4;const y=r()*(H+2*FR);g.beginPath();g.moveTo(0,y);for(let x=0;x<=W+2*FR;x+=40)g.lineTo(x,y+Math.sin(x*.01+i)*3);g.stroke()}
+ // floor
+ g.translate(FR,FR);gr=g.createLinearGradient(0,0,W,H);gr.addColorStop(0,'#2e1e13');gr.addColorStop(1,'#24170e');g.fillStyle=gr;g.fillRect(0,0,W,H);
+ for(let i=0;i<260;i++){const y=r()*H,a=.05+r()*.09,amp=2+r()*6,f=.004+r()*.01,ph=r()*9;g.strokeStyle=`rgba(${r()<.6?'14,8,4':'92,62,38'},${a})`;g.lineWidth=.5+r()*2.2;g.beginPath();g.moveTo(0,y);for(let x=0;x<=W;x+=20)g.lineTo(x,y+Math.sin(x*f+ph)*amp+Math.sin(x*f*3.1)*amp*.3);g.stroke()}
+ // inner shadow
+ const sh=(x0,y0,x1,y1,w)=>{const l=g.createLinearGradient(x0,y0,x1,y1);l.addColorStop(0,'rgba(0,0,0,.55)');l.addColorStop(1,'rgba(0,0,0,0)');g.fillStyle=l;return l};
+ sh(0,0,0,26);g.fillRect(0,0,W,26);sh(0,0,26,0);g.fillRect(0,0,26,H);sh(0,H,0,H-14);g.fillRect(0,H-14,W,14);sh(W,0,W-14,0);g.fillRect(W-14,0,14,H);
+ const v=g.createRadialGradient(W/2,H/2,H*.3,W/2,H/2,W*.65);v.addColorStop(0,'rgba(0,0,0,0)');v.addColorStop(1,'rgba(0,0,0,.35)');g.fillStyle=v;g.fillRect(0,0,W,H);
+ return c}
+// Each tube is drawn as slices; brightness = power / width. A modulated source's slice at optical path s shows
+// the source as it was at t - s/v, so slices are cut at the pattern's edges (and finely on smooth waves).
+const UB=new Float64Array(600),STD=new Float64Array(12),CHCC=['255,128,108','70,255,120','70,125,255'];
+const STYC=[0,1,2].map(ch=>Array.from({length:65},(_,i)=>`rgba(${CHCC[ch]},${(i/64).toFixed(3)})`));
+// merge neighbouring tubes of a modulated beam that would be drawn identically (shared edge, same path length, width and matrix row)
+function mergeTubes(T){const o=[],wd=(i,e)=>{const x0=T[i+2],y0=T[i+3],x1=T[i+4],y1=T[i+5],X0=T[i+6],Y0=T[i+7],X1=T[i+8],Y1=T[i+9];return e?Math.hypot(X1-X0,Y1-Y0):Math.hypot(x1-x0,y1-y0)};
+ const md=OUT.srcs.map(p=>!!p.props.mod);let i=0;
+ while(i<T.length){if(!md[T[i]]){i+=TS;continue}const g=Array.prototype.slice.call(T,i,i+TS);let j=i+TS,w0=wd(i,0),w1=wd(i,1);const s00=T[i+11];
+  while(j<T.length&&T[j]===T[i]&&T[j+1]===T[i+1]&&Math.abs(T[j+2]-g[4])<1e-6&&Math.abs(T[j+3]-g[5])<1e-6&&Math.abs(T[j+6]-g[8])<1e-6&&Math.abs(T[j+7]-g[9])<1e-6&&Math.abs(T[j+11]-T[j-TS+11])<2&&Math.abs(T[j+12]-T[j-TS+12])<2&&Math.abs(T[j+11]-s00)<15
+   &&Math.abs(T[j+13]-g[13])<1e-6*Math.abs(g[13])+1e-12&&Math.abs(T[j+14]-g[14])<1e-6&&Math.abs(T[j+15]-g[15])<1e-6&&Math.abs(T[j+10]-T[i+10])<1e-12&&Math.abs(wd(j,0)/w0-1)<.03&&Math.abs(wd(j,1)/w1-1)<.03){
+   const k=(j-i)/TS+1;g[4]=T[j+4];g[5]=T[j+5];g[8]=T[j+8];g[9]=T[j+9];g[10]+=T[j+10];g[11]+=(T[j+11]-g[11])/k;g[12]+=(T[j+12]-g[12])/k;j+=TS}
+  for(const v of g)o.push(v);i=j}
+ return o}
+// mode 0: every tube, live; 1: unmodulated only; 2: modulated only, live; 3: modulated only, cycle-averaged and dimmed (for bloom)
+function drawTubes(g,T,t,mode){const avgOnly=mode>2;
+ g.globalCompositeOperation='lighter';const iv=opts.slow?1/V:0,calm=opts.calm,sty=calm?STYC:STY;let quads=0;
+ const info=OUT.srcs.map((p,i)=>{const q=p.props,m=q.mod;return{q,m,F:m?mF(m):0,ph:m?m.phase||0:0,br:m?mBreaks(m):null,avg:OUT.avg[i],st:m?null:srcState(q,0,new Float64Array(12))}});
+ const quad=(ch,al,x0,y0,ax,ay,x1,y1,bxx,byy,u0,u1)=>{g.fillStyle=sty[ch][Math.min(64,Math.round(al*64))];g.beginPath();g.moveTo(x0+ax*u0,y0+ay*u0);g.lineTo(x0+ax*u1,y0+ay*u1);g.lineTo(x1+bxx*u1,y1+byy*u1);g.lineTo(x1+bxx*u0,y1+byy*u0);g.closePath();g.fill();quads++};
+ for(let i=0;i<T.length;i+=TS){const si=T[i],ch=T[i+1],x0=T[i+2],y0=T[i+3],x1=T[i+4],y1=T[i+5],X0=T[i+6],Y0=T[i+7],X1=T[i+8],Y1=T[i+9],base=T[i+10],s0=T[i+11],s1=T[i+12],r0=T[i+13],r1=T[i+14],r2=T[i+15],r3=T[i+16];
+  const ax=X0-x0,ay=Y0-y0,bxx=X1-x1,byy=Y1-y1,la=Math.hypot(ax,ay)||1,lb=Math.hypot(bxx,byy)||1;let mx=ax/la+bxx/lb,my=ay/la+byy/lb;const ml=Math.hypot(mx,my)||1;mx/=ml;my/=ml;
+  const w0=(x1-x0)*my-(y1-y0)*mx,w1=(X1-X0)*my-(Y1-Y0)*mx,aw0=Math.abs(w0),aw1=Math.abs(w1);
+  const K=w0*w1<0?16:Math.min(12,1+Math.floor(Math.abs(aw1-aw0)/Math.max(.4,Math.min(aw0,aw1))));
+  const S=info[si],c=ch*4,row=A=>base*(r0*A[c]+r1*A[c+1]+r2*A[c+2]+r3*A[c+3]);if((mode===1&&S.m)||(mode>1&&!S.m))continue;
+  if(!S.m||avgOnly||!iv){let P;if(!S.m)P=row(S.st);else if(avgOnly||calm)P=row(S.avg)*(avgOnly?(S.m.kind==='color'?.25:.35):1);else P=row(srcState(S.q,t,STD));
+   for(let k=0;k<K;k++){const u0=k/K,u1=(k+1)/K,um=(u0+u1)/2,w=Math.abs(w0+(w1-w0)*um),I=P/Math.max(w,.35);quad(ch,1-Math.exp(-7.5*Math.pow(I,.85)),x0,y0,ax,ay,x1,y1,bxx,byy,u0,u1)}continue}
+  // slow light: cut the tube where the pattern jumps, plus regular cuts on smooth stretches and for the width change
+  const pa=row(S.avg),xa=(t-s0*iv)*S.F+S.ph,xb=(t-s1*iv)*S.F+S.ph,span=xa-xb,lo=Math.min(xa,xb),hi=Math.max(xa,xb),NS=S.br.sm?24:0;let n=0;
+  for(let k=0;k<=K;k++)UB[n++]=k/K;
+  if(Math.abs(span)>1e-9){if((hi-lo)*(S.br.bp.length+NS)>440){n=0;for(let k=0;k<=128;k++)UB[n++]=k/128}
+   else for(let cy=Math.floor(lo);cy<=hi;cy++){for(const v of S.br.bp){const cc=cy+v;if(cc>lo&&cc<hi)UB[n++]=(xa-cc)/span}for(let j=0;j<NS;j++){const cc=cy+j/NS;if(cc>lo&&cc<hi)UB[n++]=(xa-cc)/span}}}
+  const U=UB.subarray(0,n).sort();
+  for(let k=0;k<n-1;k++){const u0=U[k],u1=U[k+1];if(u1-u0<1e-6)continue;const um=(u0+u1)/2;let P=row(srcState(S.q,t-(s0+(s1-s0)*um)*iv,STD));if(calm)P=.8*pa+.2*P;
+   const w=Math.abs(w0+(w1-w0)*um),I=P/Math.max(w,.35);quad(ch,1-Math.exp(-7.5*Math.pow(I,.85)),x0,y0,ax,ay,x1,y1,bxx,byy,u0,u1)}}
+ return quads}
+function draw(){
+ if(!floor)return;ctx.setTransform(1,0,0,1,0,0);ctx.globalCompositeOperation='source-over';ctx.globalAlpha=1;ctx.drawImage(floor,0,0);
+ const M=[s,0,0,s,s*FR,s*FR];
+ // zones
+ ctx.setTransform(...M);
+ for(const z of lvl.zones||[]){ctx.fillStyle='rgba(170,200,220,.07)';ctx.strokeStyle='rgba(200,225,240,.35)';ctx.lineWidth=1.5;ctx.fillRect(z[0],z[1],z[2]-z[0],z[3]-z[1]);ctx.strokeRect(z[0],z[1],z[2]-z[0],z[3]-z[1]);
+  ctx.save();ctx.beginPath();ctx.rect(z[0],z[1],z[2]-z[0],z[3]-z[1]);ctx.clip();ctx.strokeStyle='rgba(200,225,240,.06)';ctx.lineWidth=6;for(let x=z[0]-400;x<z[2];x+=34){ctx.beginPath();ctx.moveTo(x,z[3]);ctx.lineTo(x+(z[3]-z[1]),z[1]);ctx.stroke()}ctx.restore();
+  ctx.fillStyle='rgba(220,235,245,.55)';ctx.font='600 15px Archivo, sans-serif';ctx.fillText('sealed glass cover',z[0]+10,z[1]+22)}
+ // tables
+ for(const p of pieces)if(p.type==='table')drawTable(p);
+ // beams
+ // beams. Unmodulated beams and the averaged bloom only change when the geometry does, so they are cached;
+ // each frame draws just the modulated tubes on top.
+ const modL=OUT&&OUT.srcs.some(p=>p.props.mod),key=[OUT&&OUT.tubes.length,opts.calm,opts.slow,opts.rays,cw,chh].join();
+ if(OUT&&(BC.out!==OUT||BC.key!==key)){BC.out=OUT;BC.key=key;sc.width=cw;sc.height=chh;scx.setTransform(...M);BC.q=drawTubes(scx,OUT.tubes,simT,1);
+  if(opts.rays){scx.globalCompositeOperation='lighter';scx.lineWidth=.6;const Ls=OUT.lines;for(let i=0;i<Ls.length;i+=6){scx.strokeStyle=STY[Ls[i]][Math.min(64,Math.round(20+Ls[i+5]*44))];scx.beginPath();scx.moveTo(Ls[i+1],Ls[i+2]);scx.lineTo(Ls[i+3],Ls[i+4]);scx.stroke()}}
+  // bloom: with modulated light it comes from the cycle-averaged beams (drawn at half size), so the glow never pulses
+  if(modL){h2x.setTransform(1,0,0,1,0,0);h2x.globalCompositeOperation='source-over';h2x.clearRect(0,0,h2.width,h2.height);h2x.drawImage(sc,0,0,h2.width,h2.height);if(BC.mto!==OUT){BC.mto=OUT;BC.mt=mergeTubes(OUT.tubes)}h2x.setTransform(s/2,0,0,s/2,s*FR/2,s*FR/2);drawTubes(h2x,BC.mt,simT,3);h2x.setTransform(1,0,0,1,0,0);h2x.globalCompositeOperation='source-over';
+   for(const[src,dc,dx]of[[h2,b1,b1x],[b1,h8,h8x],[h8,b2,b2x]]){dx.clearRect(0,0,dc.width,dc.height);dx.drawImage(src,0,0,dc.width,dc.height)}}}
+ bx.setTransform(1,0,0,1,0,0);bx.globalCompositeOperation='source-over';bx.clearRect(0,0,cw,chh);if(OUT)bx.drawImage(sc,0,0);bx.setTransform(...M);
+ if(BC.mto!==OUT){BC.mto=OUT;BC.mt=modL?mergeTubes(OUT.tubes):null}
+ lastQuads=(BC.q||0)+(modL?drawTubes(bx,BC.mt,simT,2):0);
+ if(!modL)for(const[src,dc,dx]of[[bc,h2,h2x],[h2,b1,b1x],[b1,h8,h8x],[h8,b2,b2x]]){dx.clearRect(0,0,dc.width,dc.height);dx.drawImage(src,0,0,dc.width,dc.height)}
+ ctx.setTransform(1,0,0,1,0,0);ctx.globalCompositeOperation='lighter';ctx.drawImage(bc,0,0);if(opts.bloom!==false){ctx.globalAlpha=.55;ctx.drawImage(b1,0,0,cw,chh);ctx.globalAlpha=.7;ctx.drawImage(h8,0,0,cw,chh);ctx.globalAlpha=.9;ctx.drawImage(b2,0,0,cw,chh)}ctx.globalAlpha=1;ctx.globalCompositeOperation='source-over';
+ // pieces
+ ctx.setTransform(...M);
+ for(const p of pieces)if(p.type!=='table')drawPiece(p);
+ for(const B of layoutBadges(pieces.filter(p=>p.type==='det')))drawBadge(B);
+ for(const p of pieces)if(p.type==='src'&&p.props.mod)drawSrcBadge(p);
+ if(sel)drawSel(sel);
+ // solved banner
+ if(isSolved()){ctx.setTransform(1,0,0,1,0,0);const t='Solved: every detector is lit';ctx.font=`700 ${Math.round(17*dpr)}px Archivo, sans-serif`;const tw=ctx.measureText(t).width+28*dpr;ctx.fillStyle='rgba(20,13,8,.85)';const bx0=FR*s+10*dpr;ctx.beginPath();ctx.roundRect(bx0,FR*s+10*dpr,tw,34*dpr,17*dpr);ctx.fill();ctx.fillStyle='#8fe6a8';ctx.fillText(t,bx0+14*dpr,FR*s+32*dpr)}
+}
+function shadowOn(){ctx.shadowColor='rgba(0,0,0,.55)';ctx.shadowBlur=8*s*dpr;ctx.shadowOffsetX=3*s;ctx.shadowOffsetY=4*s}
+function shadowOff(){ctx.shadowColor='transparent';ctx.shadowBlur=0;ctx.shadowOffsetX=0;ctx.shadowOffsetY=0}
+function drawTable(p){ctx.save();ctx.translate(p.x,p.y);const r=p.props.r;
+ ctx.fillStyle='#120b06';ctx.beginPath();ctx.arc(0,0,r+6,0,TAU);ctx.fill();
+ ctx.rotate(p.rot);const g=ctx.createRadialGradient(-20,-20,10,0,0,r);g.addColorStop(0,'#5a3b22');g.addColorStop(1,'#3a2414');ctx.fillStyle=g;ctx.beginPath();ctx.arc(0,0,r,0,TAU);ctx.fill();
+ ctx.strokeStyle='rgba(220,170,100,.35)';ctx.lineWidth=1;for(const rr of[r-8,r-30]){ctx.beginPath();ctx.arc(0,0,rr,0,TAU);ctx.stroke()}
+ for(let i=0;i<24;i++){const a=i*TAU/24;ctx.strokeStyle=i%6?'rgba(220,170,100,.3)':'rgba(240,200,130,.8)';ctx.lineWidth=i%6?1:2.5;ctx.beginPath();ctx.moveTo(Math.cos(a)*(r-8),Math.sin(a)*(r-8));ctx.lineTo(Math.cos(a)*r,Math.sin(a)*r);ctx.stroke()}
+ ctx.fillStyle='#c9a05a';ctx.beginPath();ctx.arc(0,0,5,0,TAU);ctx.fill();ctx.restore()}
+function glassPath(p){const q=p.props;ctx.beginPath();
+ if(p.type==='lens'){const R=q.R,a=40,t=16,f=Math.asin(a/R);ctx.arc(-t/2+R,0,R,Math.PI-f,Math.PI+f);ctx.arc(t/2-R,0,R,-f,f);ctx.closePath()}
+ else if(p.type==='concave'){const R=q.R,a=40,t=6,f=Math.asin(a/R);ctx.arc(-t/2-R,0,R,-f,f);ctx.arc(t/2+R,0,R,Math.PI-f,Math.PI+f);ctx.closePath()}
+ else{const S=geom(p);ctx.moveTo(S[0].ax,S[0].ay);for(const g of S)ctx.lineTo(g.bx,g.by);ctx.closePath()}}
+function drawPiece(p){ctx.save();ctx.translate(p.x,p.y);ctx.rotate(p.rot);const q=p.props;
+ switch(p.type){
+  case 'lens':case 'concave':case 'prism':case 'rprism':case 'slab':{glassPath(p);const g=ctx.createLinearGradient(-40,-40,40,40);const tint=q.B>.01?'255,240,190':'200,232,255';g.addColorStop(0,`rgba(${tint},.22)`);g.addColorStop(1,`rgba(${tint},.07)`);ctx.fillStyle=g;ctx.fill();ctx.strokeStyle=`rgba(${tint},.85)`;ctx.lineWidth=1.3;ctx.stroke();ctx.save();ctx.clip();ctx.strokeStyle='rgba(255,255,255,.25)';ctx.lineWidth=3;ctx.beginPath();ctx.moveTo(-50,-30);ctx.lineTo(30,-50);ctx.stroke();ctx.restore();break}
+  case 'mirror':shadowOn();ctx.fillStyle='#6b4a2a';ctx.fillRect(-4,-33,8,66);shadowOff();{const g=ctx.createLinearGradient(-3,0,3,0);g.addColorStop(0,'#f3f7f9');g.addColorStop(.5,'#9aa6ad');g.addColorStop(1,'#f3f7f9');ctx.fillStyle=g;ctx.fillRect(-2.2,-30,4.4,60)}ctx.fillStyle='#c9a05a';ctx.fillRect(-4,-34,8,4);ctx.fillRect(-4,30,8,4);break;
+  case 'split':ctx.fillStyle='rgba(170,210,235,.35)';ctx.fillRect(-2.5,-26,5,52);ctx.strokeStyle='rgba(235,245,250,.9)';ctx.setLineDash([4,3]);ctx.lineWidth=1.2;ctx.beginPath();ctx.moveTo(0,-26);ctx.lineTo(0,26);ctx.stroke();ctx.setLineDash([]);ctx.fillStyle='#c9a05a';ctx.fillRect(-4,-29,8,3);ctx.fillRect(-4,26,8,3);break;
+  case 'filter':ctx.fillStyle=FCOL[q.c];ctx.globalAlpha=.75;ctx.fillRect(-3,-24,6,48);ctx.globalAlpha=1;ctx.fillStyle='#2a1a10';ctx.fillRect(-4.5,-27,9,4);ctx.fillRect(-4.5,23,9,4);break;
+  case 'polar':case 'wave':ctx.fillStyle=p.type==='polar'?'rgba(70,70,74,.92)':'rgba(130,110,190,.85)';ctx.fillRect(-3,-24,6,48);ctx.fillStyle='#c9a05a';ctx.fillRect(-4.5,-27,9,4);ctx.fillRect(-4.5,23,9,4);
+   ctx.restore();ctx.save();ctx.translate(p.x+Math.sin(p.rot)*38,p.y-Math.cos(p.rot)*38);ctx.fillStyle='rgba(20,13,8,.8)';ctx.beginPath();ctx.arc(0,0,11,0,TAU);ctx.fill();ctx.strokeStyle='#c9a05a';ctx.lineWidth=1.5;ctx.stroke();
+   {const a=q.ax*D2R;ctx.strokeStyle=p.type==='polar'?'#eee':'#cbbcff';ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(Math.sin(a)*8,-Math.cos(a)*8);ctx.lineTo(-Math.sin(a)*8,Math.cos(a)*8);ctx.stroke()}break;
+  case 'block':shadowOn();{const h=q.h/2,g=ctx.createLinearGradient(-8,0,8,0);g.addColorStop(0,'#4a2e19');g.addColorStop(1,'#2a190d');ctx.fillStyle=g;ctx.fillRect(-8,-h,16,q.h)}shadowOff();ctx.strokeStyle='rgba(200,150,90,.5)';ctx.strokeRect(-8,-q.h/2,16,q.h);break;
+  case 'wall':shadowOn();ctx.fillStyle='#5a3a20';ctx.fillRect(-q.w/2,-q.h/2,q.w,q.h);shadowOff();ctx.strokeStyle='rgba(220,170,110,.35)';ctx.strokeRect(-q.w/2,-q.h/2,q.w,q.h);break;
+  case 'src':{const h=q.w/2+6;shadowOn();const g=ctx.createLinearGradient(0,-h,0,h);g.addColorStop(0,'#e0b866');g.addColorStop(.5,'#9a7232');g.addColorStop(1,'#d6ad5c');ctx.fillStyle=g;ctx.fillRect(-26,-h,28,2*h);shadowOff();
+   const col=q.c==='w'?'255,255,255':q.c==='r'?'255,90,70':q.c==='g'?'90,255,130':'90,140,255';ctx.fillStyle=`rgba(${col},.95)`;ctx.fillRect(0,-q.w/2,3,q.w);
+   if(q.pol!=null){ctx.strokeStyle='#1e140d';ctx.lineWidth=1.5;ctx.beginPath();const a=q.pol*D2R;ctx.moveTo(-12+Math.sin(a)*6,-Math.cos(a)*6);ctx.lineTo(-12-Math.sin(a)*6,Math.cos(a)*6);ctx.stroke()}break}
+  case 'det':{const h=q.aw/2+6,m=OUT&&measure(p,OUT),ok=isMet(p);shadowOn();const g=ctx.createLinearGradient(0,-h,0,h);g.addColorStop(0,'#e3bb6a');g.addColorStop(.5,'#9a7232');g.addColorStop(1,'#d8af5e');ctx.fillStyle=g;ctx.fillRect(-30,-h,30,2*h);shadowOff();
+   ctx.fillStyle='#0d0907';ctx.fillRect(-4,-q.aw/2,4,q.aw);const I=Math.min(1,glowI(p,m)*3);if(I>.01){ctx.fillStyle=`rgba(255,255,240,${I*.6})`;ctx.fillRect(-4,-q.aw/2,4,q.aw)}
+   const sp=q.spec||{},tg=sp.wave||sp.steady||sp.pulse;
+   if(ok){ctx.fillStyle='rgba(150,255,180,.35)';ctx.beginPath();ctx.arc(-17,0,16,0,TAU);ctx.fill()}
+   if(tg){// timing goal: the lamp is a small round green scope window showing the target trace
+    ctx.beginPath();ctx.arc(-17,0,7.5,0,TAU);ctx.fillStyle=ok?'#123d22':'#06120a';ctx.fill();ctx.strokeStyle='#6b4a22';ctx.lineWidth=1.2;ctx.stroke();
+    ctx.save();ctx.translate(-17,0);ctx.rotate(-p.rot);ctx.strokeStyle=ok?'#c8ffd6':'rgba(150,255,180,.7)';ctx.lineWidth=1.3;
+    if(sp.wave){ctx.translate(-5,-3);ctx.stroke(new Path2D(glyphD(sp.wave,10,6,sp.wave.f>1.5?2:1)))}else if(sp.steady){ctx.beginPath();ctx.moveTo(-5,0);ctx.lineTo(5,0);ctx.stroke()}else{ctx.beginPath();ctx.moveTo(-5,3);ctx.lineTo(-2,3);ctx.lineTo(-2,-3);ctx.lineTo(0,-3);ctx.lineTo(0,3);ctx.lineTo(5,3);ctx.stroke()}ctx.restore()}
+   else{ctx.beginPath();ctx.arc(-17,0,6,0,TAU);ctx.fillStyle=ok?'#b9ffcc':'#3a2a1a';ctx.fill()}break}
+ }
+ ctx.restore()}
+function badgeLayout(p){const q=p.props,sp=q.spec||{};const nx=Math.cos(p.rot),ny=Math.sin(p.rot);let px=-ny,py=nx,vert=false;
+ let cx=p.x-nx*45,cy=p.y-ny*45;
+ if(cx>0&&cx<W&&cy>0&&cy<H){cx=p.x+px*(q.aw/2+34)-nx*14;cy=p.y+py*(q.aw/2+34)-ny*14;if(cx<40||cx>W-40||cy<20||cy>H-20){cx=p.x-px*(q.aw/2+34)-nx*14;cy=p.y-py*(q.aw/2+34)-ny*14}}
+ else{cx=Math.max(-FR/2,Math.min(W+FR/2,cx));cy=Math.max(-FR/2,Math.min(H+FR/2,cy));vert=cx<0||cx>W}
+ const items=[];if(sp.rgb)items.push('c');if(sp.pol)items.push('p');if(sp.min!=null||sp.max!=null)items.push('i');if(sp.pulse)items.push('t');if(sp.wave)items.push('w');if(sp.steady)items.push('s');
+ return{p,cx,cy,vert,items,w:24+items.length*22}}
+// badges that would overlap a neighbour drop their timing icon (it is also on the detector's own round scope window)
+function layoutBadges(ds){const L=ds.map(badgeLayout);for(let i=0;i<L.length;i++)for(let j=i+1;j<L.length;j++){const a=L[i],b=L[j];if(a.vert!==b.vert)continue;const along=a.vert?Math.abs(a.cy-b.cy):Math.abs(a.cx-b.cx),across=a.vert?Math.abs(a.cx-b.cx):Math.abs(a.cy-b.cy);
+ if(across<26&&along<(a.w+b.w)/2+3)for(const c of[a,b]){c.items=c.items.filter(k=>k!=='w'&&k!=='s');c.w=24+c.items.length*22}}return L}
+function drawBadge(B){const{p,cx,cy,vert,items,w}=B,q=p.props,sp=q.spec||{};
+ ctx.save();ctx.translate(cx,cy);if(vert)ctx.rotate(Math.PI/2);ctx.fillStyle='rgba(18,12,7,.88)';ctx.strokeStyle='#b88a3e';ctx.lineWidth=1.2;ctx.beginPath();ctx.roundRect(-w/2,-13,w,26,6);ctx.fill();ctx.stroke();
+ ctx.fillStyle='#e9c77f';ctx.font='700 14px Archivo, sans-serif';ctx.textAlign='center';ctx.textBaseline='middle';ctx.save();ctx.translate(-w/2+12,1);if(vert)ctx.rotate(-Math.PI/2);ctx.fillText(q.label,0,0);ctx.restore();
+ const m=OUT&&measure(p,OUT),cs=checks(p,m),tm=p.tm||{};items.forEach((it,i)=>{const x=-w/2+32+i*22;const okc=cs.find(c=>it==='i'?/Intensity/.test(c.k):BK[it]===c.k);const lit=okc&&okc.ok;
+  ctx.strokeStyle=lit?'#8fe6a8':'#7a6040';ctx.lineWidth=1.5;ctx.beginPath();ctx.arc(x,0,8,0,TAU);ctx.stroke();
+  // timing goals: a ring fills while the pass conditions hold
+  const st=tm[{t:'pulse',w:'wave',s:'steady'}[it]];if(st&&!st.met&&st.passT>0){ctx.strokeStyle='#8fe6a8';ctx.lineWidth=2;ctx.beginPath();ctx.arc(x,0,8,-Math.PI/2,-Math.PI/2+TAU*Math.min(1,st.passT/st.hold));ctx.stroke()}
+  if(it==='c'){ctx.fillStyle=`rgb(${sp.rgb.map(v=>Math.round(40+v*215)).join(',')})`;ctx.beginPath();ctx.arc(x,0,5.5,0,TAU);ctx.fill();ctx.save();ctx.translate(x,.5);if(vert)ctx.rotate(-Math.PI/2);ctx.fillStyle='#1e140d';ctx.font='800 8px Archivo, sans-serif';ctx.fillText(cname(sp.rgb)[0].toUpperCase(),0,0);ctx.restore()}
+  if(it==='p'){const a=sp.pol.ang*D2R+(vert?-Math.PI/2:0);ctx.strokeStyle='#eee';ctx.beginPath();ctx.moveTo(x+Math.sin(a)*6,-Math.cos(a)*6);ctx.lineTo(x-Math.sin(a)*6,Math.cos(a)*6);ctx.stroke()}
+  if(it==='i'){ctx.strokeStyle='#eee';ctx.beginPath();ctx.arc(x,2,5,Math.PI,TAU);ctx.stroke();const v=m?Math.min(1,m.I):0;ctx.beginPath();ctx.moveTo(x,2);ctx.lineTo(x-Math.cos(v*Math.PI)*5,2-Math.sin(v*Math.PI)*5);ctx.stroke()}
+  // pulse rate: a needle on a 0-6 per s scale with the target band, instead of a blinking lamp
+  if(it==='t'){const A=r=>Math.PI+Math.min(1,r/6)*Math.PI;ctx.strokeStyle='rgba(143,230,168,.6)';ctx.lineWidth=2.5;ctx.beginPath();ctx.arc(x,3,5,A(sp.pulse[0]),A(sp.pulse[1]));ctx.stroke();const r=st&&st.r?st.r.rate:0;ctx.strokeStyle='#eee';ctx.lineWidth=1.3;ctx.beginPath();ctx.moveTo(x,3);ctx.lineTo(x+Math.cos(A(r))*6,3+Math.sin(A(r))*6);ctx.stroke()}
+  if(it==='w'){ctx.save();ctx.translate(x-5.5,-3.5);ctx.strokeStyle=lit?'#b9ffcc':'#d8c39a';ctx.lineWidth=1.2;ctx.stroke(new Path2D(glyphD(sp.wave,11,7,sp.wave.f>1.5?2:1)));ctx.restore()}
+  if(it==='s'){ctx.strokeStyle=lit?'#b9ffcc':'#d8c39a';ctx.lineWidth=1.4;ctx.beginPath();ctx.moveTo(x-5,0);ctx.lineTo(x+5,0);ctx.stroke()}});
+ ctx.restore()}
+const BK={c:'Colour',p:'Polarization',t:'Pulse rate',w:'Rhythm',s:'Steady'};
+// badge on the frame by a modulated laser's slot: waveform glyph (colour steps lettered R/G/B), a moving dot at the phase now leaving, and the rate
+function drawSrcBadge(p){const q=p.props,m=q.mod,bw=86,bh=22,h=q.w/2+6,F=mF(m),ph=m.phase||0;let cx,cy,rot=0;
+ const fit=(c,L)=>{let v=c-(h+8+bw/2);if(v-bw/2<4)v=c+(h+8+bw/2);if(v+bw/2>L-4)v=c-(h+8+bw/2);return v};
+ if(p.x<1){cx=-14;cy=fit(p.y,H);rot=-Math.PI/2}else if(p.x>W-1){cx=W+14;cy=fit(p.y,H);rot=Math.PI/2}
+ else if(p.y<1){cy=-14;cx=fit(p.x,W)}else if(p.y>H-1){cy=H+14;cx=fit(p.x,W)}
+ else{cx=p.x-Math.cos(p.rot)*58;cy=p.y-Math.sin(p.rot)*58;cx=Math.max(bw/2,Math.min(W-bw/2,cx));cy=Math.max(bh,Math.min(H-bh,cy))}
+ ctx.save();ctx.translate(cx,cy);ctx.rotate(rot);ctx.fillStyle='rgba(18,12,7,.92)';ctx.strokeStyle='#b88a3e';ctx.lineWidth=1.2;ctx.beginPath();ctx.roundRect(-bw/2,-bh/2,bw,bh,6);ctx.fill();ctx.stroke();
+ const gx=-bw/2+6,gw=42,now=((simT*F+ph)%1+1)%1;
+ if(m.kind==='color'&&m.seq){const L=m.seq.length,cw2=gw/L;m.seq.forEach((c,i)=>{const v=COLV[c]||COLV.k;ctx.fillStyle=`rgb(${v.map(k=>Math.round(30+k*215))})`;ctx.fillRect(gx+i*cw2+.5,-7,cw2-1,14);ctx.fillStyle=c==='k'?'#e9c77f':'#1e140d';ctx.font='800 9px Archivo, sans-serif';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(c==='k'?'–':c.toUpperCase(),gx+(i+.5)*cw2,.5)});
+  ctx.strokeStyle='#fff3c4';ctx.lineWidth=1.5;const i=Math.floor(now*L);ctx.strokeRect(gx+i*cw2+.5,-7,cw2-1,14)}
+ else if(m.kind==='color'){const gr=ctx.createLinearGradient(gx,0,gx+gw,0);for(let k=0;k<=6;k++){srcState(q,(k/6-ph)/F,STD);gr.addColorStop(k/6,`rgb(${[0,4,8].map(j=>Math.round(30+STD[j]*225))})`)}ctx.fillStyle=gr;ctx.fillRect(gx,-5,gw,10);ctx.fillStyle='#fff';ctx.beginPath();ctx.arc(gx+now*gw,0,2.2,0,TAU);ctx.fill()}
+ else{const cyc=F>1.5?2:1;ctx.save();ctx.translate(gx,-6);ctx.strokeStyle=m.kind==='polar'?'#cfd8ff':'#ffd27a';ctx.lineWidth=1.4;ctx.stroke(new Path2D(glyphD(m,gw,12,cyc)));ctx.fillStyle='#fff';ctx.beginPath();ctx.arc(now/cyc*gw,12-wv(m,simT*F+ph)*12,2.2,0,TAU);ctx.fill();ctx.restore()}
+ const lab=m.kind==='color'&&m.seq?(+m.f.toFixed(1))+'/s':m.wave==='bits'?(+m.f.toFixed(1))+' b/s':m.kind==='polar'&&m.wave==='saw'&&(m.span??180)===180?Math.round(180*m.f)+'°/s':fmtHz(F);
+ ctx.fillStyle='#e9c77f';ctx.font='700 12px Archivo, sans-serif';ctx.textAlign='right';ctx.textBaseline='middle';ctx.fillText(lab,bw/2-6,1);ctx.restore()}
+function drawSel(p){if(p.type==='table')return;const r=RAD[p.type];ctx.save();ctx.translate(p.x,p.y);ctx.strokeStyle='rgba(240,200,130,.7)';ctx.setLineDash([5,5]);ctx.lineWidth=1.2;ctx.beginPath();ctx.arc(0,0,r+6,0,TAU);ctx.stroke();ctx.setLineDash([]);
+ if(!p.fixed){const kx=Math.cos(p.rot)*(r+22),ky=Math.sin(p.rot)*(r+22);ctx.strokeStyle='rgba(240,200,130,.8)';ctx.beginPath();ctx.moveTo(Math.cos(p.rot)*(r+6),Math.sin(p.rot)*(r+6));ctx.lineTo(kx,ky);ctx.stroke();
+  const g=ctx.createRadialGradient(kx-3,ky-3,1,kx,ky,11);g.addColorStop(0,'#ffe3a0');g.addColorStop(1,'#a87a30');ctx.fillStyle=g;ctx.beginPath();ctx.arc(kx,ky,11,0,TAU);ctx.fill()}
+ ctx.restore()}
+// spot glow follows intensity averaged over the last 0.75 s, so it never pulses at the modulation rate
+function glowI(p,m){if(!rbOK(p)||tk-p.rb.k0<2)return m?m.I:0;const N=Math.min(90,tk-p.rb.k0),a=p.rb.a;let v=0;for(let i=1;i<=N;i++){const k=(((tk-i)%NB)+NB)%NB*6;v+=a[k]+a[k+1]+a[k+2]}return v/N}
+function isMet(p){const cs=checks(p,OUT&&measure(p,OUT));return cs.length>0&&cs.every(c=>c.ok)}
+// timing goals carry their own hold (see judgeAll), so the level is solved as soon as every detector is met
+function isSolved(){if(lvl.sandbox)return false;const ds=pieces.filter(p=>p.type==='det');return ds.length>0&&ds.every(isMet)}
+
+/* ======================= interaction ======================= */
+const ptrs=new Map();let drag=null;
+function toWorld(cx,cy){const r=cv.getBoundingClientRect();const k=(W+2*FR)/r.width;return{x:(cx-r.left)*k-FR,y:(cy-r.top)*k-FR,inside:cx>=r.left&&cx<=r.right&&cy>=r.top&&cy<=r.bottom}}
+function pickAt(w){let best=null,bd=1e9;for(const p of pieces){if(p.type==='table')continue;const d=Math.hypot(w.x-p.x,w.y-p.y);if(d<RAD[p.type]+6&&d<bd){bd=d;best=p}}return best}
+function inZone(x,y){return(lvl.zones||[]).some(z=>x>z[0]&&x<z[2]&&y>z[1]&&y<z[3])}
+function clampIn(p){p.x=Math.max(8,Math.min(W-8,p.x));p.y=Math.max(8,Math.min(H-8,p.y))}
+cv.addEventListener('pointerdown',e=>{cv.setPointerCapture(e.pointerId);const w=toWorld(e.clientX,e.clientY);ptrs.set(e.pointerId,w);
+ if(ptrs.size===2&&sel&&!sel.fixed){const [a,b]=[...ptrs.values()];drag={mode:'twist',p:sel,a0:Math.atan2(b.y-a.y,b.x-a.x),r0:sel.rot};return}
+ if(ptrs.size>1)return;
+ if(sel&&!sel.fixed&&sel.type!=='table'){const r=RAD[sel.type]+22,kx=sel.x+Math.cos(sel.rot)*r,ky=sel.y+Math.sin(sel.rot)*r;if(Math.hypot(w.x-kx,w.y-ky)<24){drag={mode:'rot',p:sel};return}}
+ const p=pickAt(w);
+ if(p){sel=p;renderSel();if(!p.fixed||(lvl.sandbox&&p.type!=='table'))drag={mode:'move',p,ox:p.x-w.x,oy:p.y-w.y,sx:p.x,sy:p.y,moved:false};dirty=true;return}
+ const t=pieces.find(q=>q.type==='table'&&Math.hypot(w.x-q.x,w.y-q.y)<q.props.r+8);
+ if(t){sel=t;renderSel();drag={mode:'spin',p:t,a:Math.atan2(w.y-t.y,w.x-t.x),t:performance.now(),v:0,moved:0,start:t.vel};t.vel=0;dirty=true;return}
+ sel=null;renderSel();dirty=true});
+cv.addEventListener('pointermove',e=>{if(!ptrs.has(e.pointerId))return;const w=toWorld(e.clientX,e.clientY);ptrs.set(e.pointerId,w);if(!drag)return;const p=drag.p;
+ if(drag.mode==='twist'&&ptrs.size===2){const [a,b]=[...ptrs.values()];let r=drag.r0+Math.atan2(b.y-a.y,b.x-a.x)-drag.a0;if(opts.snap)r=Math.round(r/(15*D2R))*15*D2R;setRot(p,r)}
+ else if(drag.mode==='rot'){let r=Math.atan2(w.y-p.y,w.x-p.x);r=opts.snap?Math.round(r/(15*D2R))*15*D2R:Math.round(r/(.5*D2R))*.5*D2R;setRot(p,r)}
+ else if(drag.mode==='move'){p.x=w.x+drag.ox;p.y=w.y+drag.oy;if(opts.snap){p.x=Math.round(p.x/5)*5;p.y=Math.round(p.y/5)*5}if(Math.hypot(p.x-drag.sx,p.y-drag.sy)>3)drag.moved=true;if(p.on){p.on=null}}
+ else if(drag.mode==='spin'){const a=Math.atan2(w.y-p.y,w.x-p.x),now=performance.now();let da=a-drag.a;da=Math.atan2(Math.sin(da),Math.cos(da));p.rot+=da;drag.moved+=Math.abs(da);const dt=Math.max(1,now-drag.t)/1000;drag.v=drag.v*.6+(da/dt)*.4;drag.a=a;drag.t=now;follow()}
+ dirty=true;renderSelLight()});
+function setRot(p,r){p.rot=r;if(p.on){const t=pieces.find(q=>q.id===p.on);if(t)p.lrot=r-t.rot}}
+function endPtr(e){const w=ptrs.get(e.pointerId);ptrs.delete(e.pointerId);if(!drag)return;const p=drag.p;
+ if(drag.mode==='move'){const r=cv.getBoundingClientRect(),out=e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom;
+  if(out&&!p.fixed){pieces=pieces.filter(q=>q!==p);sel=null;renderTray();renderSel()}
+  else if(inZone(p.x,p.y)&&!lvl.sandbox){p.x=drag.sx;p.y=drag.sy;flash('That area is under a sealed glass cover.')}
+  else{if(drag.moved)clampIn(p);attach(p)}}
+ if(drag.mode==='spin'){if(drag.moved<.03)p.vel=0;else p.vel=performance.now()-drag.t>120?0:Math.max(-30,Math.min(30,drag.v));renderSel()}
+ if(ptrs.size===0||drag.mode!=='twist')drag=null;dirty=true}
+cv.addEventListener('pointerup',endPtr);cv.addEventListener('pointercancel',endPtr);
+let selT=0;function renderSelLight(){const now=performance.now();if(now-selT>120){selT=now;renderSel()}}
+function flash(t){const st=document.getElementById('status');st.textContent=t;st.style.color='var(--red)';clearTimeout(flash.t);flash.t=setTimeout(()=>{st.textContent='';updateStatus()},2200)}
+// tray drag
+document.getElementById('tray').addEventListener('pointerdown',e=>{const b=e.target.closest('.ti');if(!b||b.disabled)return;e.preventDefault();const t=lvl.tray[+b.dataset.i];if(trayLeft(t)<=0)return;
+ const w=toWorld(e.clientX,e.clientY);const p=mkPiece({type:t.type,x:w.x,y:w.y,rot:0,props:t.props},{tray:t.idx});p.fixed=false;pieces.push(p);sel=p;
+ const st={x:e.clientX,y:e.clientY,moved:false};
+ const mv=ev=>{const w2=toWorld(ev.clientX,ev.clientY);p.x=w2.x;p.y=w2.y;if(opts.snap){p.x=Math.round(p.x/5)*5;p.y=Math.round(p.y/5)*5}if(Math.hypot(ev.clientX-st.x,ev.clientY-st.y)>6)st.moved=true;dirty=true};
+ const up=ev=>{window.removeEventListener('pointermove',mv);window.removeEventListener('pointerup',up);window.removeEventListener('pointercancel',up);
+  const w2=toWorld(ev.clientX,ev.clientY);
+  if(!st.moved){p.x=W/2+((nid*37)%120)-60;p.y=H/2+((nid*53)%120)-60;let k=0;while(inZone(p.x,p.y)&&k++<20)p.x-=60;clampIn(p);attach(p)}
+  else if(!w2.inside){pieces=pieces.filter(q=>q!==p);sel=null}
+  else if(inZone(p.x,p.y)&&!lvl.sandbox){pieces=pieces.filter(q=>q!==p);sel=null;flash('That area is under a sealed glass cover.')}
+  else{clampIn(p);attach(p)}
+  renderTray();renderSel();dirty=true};
+ window.addEventListener('pointermove',mv);window.addEventListener('pointerup',up);window.addEventListener('pointercancel',up);renderTray();renderSel();dirty=true});
+document.getElementById('tray').addEventListener('click',e=>{if(e.detail!==0)return;const b=e.target.closest('.ti');if(!b||b.disabled)return;const t=lvl.tray[+b.dataset.i];const p=mkPiece({type:t.type,x:W/2,y:H/2,props:t.props},{tray:t.idx});p.fixed=false;pieces.push(p);sel=p;renderTray();renderSel();dirty=true});
+document.getElementById('reset').onclick=()=>load(lvl.id);
+document.getElementById('solve').onclick=showSolution;
+document.getElementById('snap').onchange=e=>{opts.snap=e.target.checked;renderSel()};
+document.getElementById('rays').onchange=e=>{opts.rays=e.target.checked;dirty=true};
+document.getElementById('slow').onchange=e=>{userSlow=e.target.checked;setSlow();dirty=true};
+{const c=document.getElementById('calm');c.checked=opts.calm;c.onchange=e=>{opts.calm=e.target.checked;frame.need=true}}
+document.getElementById('levels').innerHTML=LEVELS.map(l=>`<button data-id="${l.id}" aria-pressed="false">${l.name}</button>`).join('');
+document.getElementById('levels').addEventListener('click',e=>{const b=e.target.closest('button');if(b){load(b.dataset.id);location.hash='play'}});
+function updateStatus(){const st=document.getElementById('status');if(flash.t&&st.style.color)return;st.style.color='var(--ok)';st.textContent=isSolved()?'Solved.':''}
+
+/* ======================= loop ======================= */
+// Geometry is re-solved only when something moved; time is advanced in fixed detector ticks (SR per second).
+let last=performance.now(),frameMs=0,drawMs=[];
+const spinning=()=>pieces.some(p=>p.type==='table'&&p.vel&&!(drag&&drag.p===p));
+const onSpin=p=>{if(!p.on)return false;const t=pieces.find(q=>q.id===p.on);return!!(t&&t.vel)};
+function geoSig(){return JSON.stringify(pieces.map(p=>p.type==='table'||onSpin(p)?p.id:[p.id,p.type,+p.x.toFixed(2),+p.y.toFixed(2),+p.rot.toFixed(4),p.props]))+opts.slow}
+function sync(){if(!dirty)return false;follow();const sig=geoSig();if(sig!==lastSig){lastSig=sig;editTk=tk;lvlPer=levelPer();for(const p of pieces)if(p.type==='det')p.tm={}}OUT=solve(true);dirty=false;return true}
+const PS=new Float64Array(3),SS=new Float64Array(4);
+function advance(dt){sync();const spin=spinning(),t1=simT+dt;let o=OUT,moved=false;
+ while(tk/SR<=t1){const t=tk/SR,ds=pieces.filter(p=>p.type==='det');
+  for(const p of ds)if(!rbOK(p))p.rb={a:new Float32Array(NB*6),k0:tk};
+  const acc=ds.map(()=>new Float64Array(6)),ns=spin?SUB:1;
+  for(let k=0;k<ns;k++){
+   if(spin){for(const p of pieces)if(p.type==='table'&&p.vel&&!(drag&&drag.p===p))p.rot+=p.vel/(SR*SUB);follow();o=solve(false);moved=true}
+   ds.forEach((p,i)=>{const d=o&&o.det[p.id];if(!d)return;detAt(d,o,t-(ns-1-k)/(SR*ns),PS,SS);const a=acc[i];a[0]+=PS[0];a[1]+=PS[1];a[2]+=PS[2];a[3]+=SS[1];a[4]+=SS[2];a[5]+=SS[3]})}
+  ds.forEach((p,i)=>{const b=(tk%NB)*6,a=acc[i];for(let j=0;j<6;j++)p.rb.a[b+j]=a[j]/(ns*REF)});
+  tk++;if(tk%12===0)for(const p of ds)judgeAll(p,12/SR)}
+ simT=t1;if(moved){follow();OUT=solve(true)}return moved}
+const animated=()=>pieces.some(p=>(p.type==='src'&&p.props.mod)||(p.type==='table'&&p.vel))||pieces.some(p=>p.type==='det'&&showScope(p));
+function render(){const t0=performance.now();draw();const t1=performance.now();renderDets();updateStatus();const t2=performance.now();drawMs.push([t1-t0,t2-t1]);if(drawMs.length>240)drawMs.shift()}
+function frame(now){const dt=Math.min(.05,(now-last)/1000);last=now;
+ let ch=sync();if(!manual)ch=advance(dt)||ch;
+ if(ch||animated()||frame.need){render();frame.need=false}
+ requestAnimationFrame(frame)}
+// test hook: advance simulated time without rAF (detector sampling included), then render once
+function step(dt=1/60,n=1){manual=true;for(let i=0;i<n;i++)advance(dt);sync();render();return{t:simT,solved:isSolved()}}
+
+/* ======================= doc content ======================= */
+const PT=[
+ ['Mirror','Reflects. Brass-backed, one silvered face in the full game.','Reflection, 95% kept, flips handedness of polarization.','Routing, periscopes, folding long paths into a small box.'],
+ ['Beam splitter','Half reflects, half passes.','Thin element with R = 0.5.','One source to two detectors; combining two beams.'],
+ ['Dichroic mirror','Reflects some colours, passes others.','Per-band R and T.','Combining red and green into yellow; separating white without a prism.'],
+ ['Convex lens','Focuses a parallel beam to a point, then it spreads.','Two exact circular faces, real index. Focal length about R/(2(n−1)).','Focus, crossing over, beam expanders, the waist.'],
+ ['Concave lens','Spreads a beam as if from a point behind it.','Two concave arcs.','Fans to cover wide detectors; short (Galilean) expanders.'],
+ ['Prism (flint)','Bends and fans white light into colours.','Cauchy dispersion, exaggerated about 7×.','Colour sorting; turns by two angles at once.'],
+ ['Right-angle prism','Sends light back the way it came, with no mirror.','Total internal reflection with its phase shift.','Retro-reflecting; polarization tricks from the TIR phase.'],
+ ['Glass slab','Shifts a beam sideways and reflects a few percent.','Fresnel at both faces; Brewster angle gives pure s light.','Weak pick-off beams, sideways shifts, polarizing by reflection.'],
+ ['Block','Stops light.','Absorbing polygon.','Cutting halves of beams, choppers on turntables.'],
+ ['Slit and pinhole plate','Lets a narrow part through.','Absorber with a gap; wave pass on screens beyond.','Spatial filters at a focus; diffraction chapter.'],
+ ['Colour filter','Passes one band.','Per-band transmission.','Colour goals; inversion puzzles with lenses.'],
+ ['Polarizer','Passes one direction of polarization.','Ideal linear polarizer (Mueller); Malus’s law.','Intensity control, crossed polarizers, the third-polarizer trick.'],
+ ['Half-wave plate','Rotates polarization by twice its axis angle, losing nothing.','Retarder Mueller matrix.','The bright solution to polarizer puzzles; three-star finishes.'],
+ ['Quarter-wave plate','Turns linear light circular.','Retarder, 90° phase.','Circular-polarization detectors; isolator puzzles.'],
+ ['Turntable inset','Spins anything placed on it, at constant speed.','Re-solved 4 times per detector reading (8 times a frame) while it spins.','Lighthouses, choppers, scanners, timing goals.'],
+ ['Laser slot','Source in the wall: colour, width, polarization, and an optional pattern in time.','17–81 rays per band.','Fixed by the level; sets the problem.'],
+ ['Modulated laser','Brightness, colour or polarization follows a waveform: sine, square, triangle, saw, pulse or bit pattern. A badge by the slot shows it.','The laser’s Stokes vector is a function of time, applied through each ray’s matrix at t − s/v.','Rhythm and steady-light goals; sorting a colour sequence by place; delay lines.'],
+ ['Delay coil (proposed)','A fibre spool that holds a beam back by a set time, in notches of ⅛ period.','Adds optical path length without moving the beam.','Phase puzzles without long mirror detours; building bit patterns from copies.'],
+ ['Clocked gate (proposed)','A Pockels-cell shutter that opens during a chosen window of each cycle.','Transmission that depends on the box clock when the light passes it (the path length to the gate is stored per hit).','Picking one colour step from a sequence; cutting pulses; Fizeau-style timing.']];
+document.getElementById('ptable').innerHTML=PT.map(r=>`<tr>${r.map((c,i)=>i?`<td>${c}</td>`:`<td><b>${c}</b></td>`).join('')}</tr>`).join('');
+
+const PZ=[
+ {n:'First light',lv:1,p:'2 mirrors',g:'Red beam over a wall into one detector.',s:'Periscope: two mirrors at 45°.',t:'Drag, rotate, how beams look.'},
+ {n:'Spectrum',lv:2,p:'1 flint prism',g:'One white beam, red, green and blue detectors.',s:'Rotate the prism near minimum deviation so the fan lands on all three.',t:'Dispersion; a prism turns light by about 55° here.'},
+ {n:'The decoy filter',p:'prism, red filter, mirror',g:'Red detector and green detector from one white beam.',s:'Filter can only feed one detector; the prism feeds both. The filter is a trap.',t:'Filters throw light away; prisms sort it.'},
+ {n:'Brewster’s gate',lv:3,p:'1 glass slab',g:'Pure upright polarization, no polarizer given.',s:'Reflect off the slab at 56.3° (tan θ = n). Both face reflections are pure s.',t:'Reflection polarizes. The angle readout matters.'},
+ {n:'Third polarizer',lv:4,p:'1 polarizer',g:'Light through two crossed polarizers.',s:'Insert it at 45° between them: ½ × ½ = 25%.',t:'Adding a filter can add light. Star: use a half-wave plate for 100%.'},
+ {n:'Crossing point',lv:5,p:'red filter, green filter',g:'Upper detector red, lower green, filters only allowed before the focus.',s:'Put red over the bottom half and green over the top: the beam flips at the focus.',t:'Images invert through a focus.'},
+ {n:'The waist',p:'1 slit plate',g:'Two lasers enter a lens at slightly different angles; detector wants only one.',s:'Place the slit at the focal plane where the wanted beam focuses.',t:'The focal plane sorts by direction (spatial filtering).'},
+ {n:'Expander',p:'convex f=75, convex f=150, concave f=−75',g:'Width gauge wants 2× the beam width, and the box is short.',s:'Keplerian (f1+f2 = 225 mm) won’t fit past the wall; Galilean (−75 + 150, 75 mm apart) will.',t:'Magnification f2/f1; diverging lenses save space.'},
+ {n:'Four percent',p:'glass slab, mirror',g:'Detector A wants 3–6%, detector B wants ≥ 85% of the same beam.',s:'Slab near normal incidence: reflection feeds A, transmission feeds B.',t:'Fresnel reflection as a free beam splitter.'},
+ {n:'No mirrors allowed',p:'right-angle prism',g:'Send the beam back to a detector next to the source.',s:'Enter the long face; two total internal reflections send it back parallel.',t:'Total internal reflection beats silver.'},
+ {n:'Lighthouse',lv:6,p:'mirror on a turntable',g:'Pulse 1–4 times per second.',s:'Mirror on the table, flick to about 0.5–2 turns/s (two pulses per turn).',t:'Turntables, timing goals, reflection doubles angles.'},
+ {n:'Chopper and steady',p:'splitter, block, turntable',g:'One detector wants 50% duty pulses, another wants steady light.',s:'Split first; put the block on the turntable in only one branch.',t:'Order of pieces along a path.'},
+ {n:'Yellow',p:'dichroic mirror, beam splitter',g:'Red and green lasers into one yellow detector, ≥ 70%.',s:'The splitter gives yellow but only 50%; the dichroic combines with no loss.',t:'Additive colour; right tool versus nearly-right tool.'},
+ {n:'Squeeze',p:'2 prisms',g:'Width gauge wants the beam 2.5× wider; no lenses.',s:'Prism pair at grazing entry stretches the beam and cancels the turn.',t:'Anamorphic expansion: width changes at tilted faces.'},
+ {n:'Circular',p:'quarter-wave plate, or glass rhomb',g:'Spiral-icon detector wants circular light.',s:'λ/4 at 45° to the polarization, or two TIR bounces in a Fresnel rhomb.',t:'TIR adds a phase shift; light has handedness.'},
+ {n:'Two slits',p:'slit plates (0.5 and 1 mm spacing)',g:'Screen detector wants fringes 12 mm apart.',s:'Spacing = λL/d: choose the plate and the distance to the screen.',t:'Wave chapter: interference.'},
+ {n:'Metronome',lv:7,p:'2 mirrors',g:'Two red lasers pulse at 1 Hz and 2 Hz. Detector M wants a 2 Hz square.',s:'One mirror at 45° where the beams cross sends only the 2 Hz laser into M. Mixing in the 1 Hz beam spoils the rhythm.',t:'Rhythm goals and the folded scope; picking the right source.'},
+ {n:'Traffic light',lv:8,p:'1 flint prism',g:'One laser steps red, green, blue, off, three steps a second. Each detector wants its colour as a pulse a quarter of the time.',s:'Place the prism as in Spectrum, so the fan lands on R, G and B.',t:'A prism turns a sequence in time into a sequence of places.'},
+ {n:'Spinning polarization',lv:9,p:'polarizer, half-wave plate',g:'Green light whose polarization turns 180° a second looks steady. Detector S wants a 1 Hz sine, mean at least 30%.',s:'Any polarizer in the beam: brightness follows cos² of the angle. The half-wave plate only shifts the turning and stays invisible.',t:'Polarization is invisible until analysed; Malus’s law in time.'},
+ {n:'Steady hands',lv:10,p:'beam splitter, mirror',g:'Two red lasers swell once a second in opposite phase. Detector Q wants steady light.',s:'The splitter where the beams cross, at −45°, joins them into one beam. Equal paths keep the swells opposite.',t:'Opposite rhythms add to steady light (intensities add; no interference).'},
+ {n:'Delay line',lv:11,p:'2 mirrors (2 fixed splitters)',g:'A green laser swells once a second. Detector Z wants steady light.',s:'Mirrors 125 mm above the splitters make the detour 250 mm longer: half a cycle at 500 mm/s.',t:'Path length is time; slow light as a tool.'},
+ {n:'Fill the gaps',p:'beam splitter, 2 mirrors',g:'A 1 Hz square, 50% on. Detector wants steady light.',s:'Split it and bring one copy back half a period later. Each copy fills the other’s gaps.',t:'Delay cancels flicker, but only when the duty fits exactly.'},
+ {n:'Double time',p:'beam splitter, 2 mirrors',g:'A 1 Hz pulse, 25% on. Detector wants a 2 Hz square.',s:'Interleave a copy delayed by half a period: two pulses a second, each now half of the shorter cycle.',t:'Copies change rate and duty together.'},
+ {n:'Two angles',p:'polarizer',g:'Polarization swings ±45° around upright once a second. Detector A wants 1 Hz, detector B wants 2 Hz.',s:'A polarizer at 45° brightens once a swing (1 Hz). At 0° it brightens each time the swing passes upright: 2 Hz, though only a third deep, so B’s goal must allow that.',t:'The analyser’s angle picks the rhythm you see.'},
+ {n:'Hidden message',p:'quarter-wave plate, polarizer',g:'The beam looks steady, but its circular polarization flips handedness in a bit pattern. Detector wants the pattern.',s:'A quarter-wave plate turns left and right circular into crossed linear light; a polarizer then passes one and blocks the other.',t:'Handedness is real and invisible; two pieces together read it.'},
+ {n:'Spin doctor',p:'polarizer, half-wave plate, turntable',g:'Upright polarized light. Detector wants 2 Hz, and the turntable is set to half a turn a second.',s:'A spinning polarizer gives 2× its turn rate (1 Hz here); a spinning half-wave plate before a fixed polarizer gives 4× (2 Hz).',t:'Angle doubling, twice over.'},
+ {n:'Rainbow clock',p:'beam splitters, mirrors (a prism is the decoy)',g:'A laser steps red, green, blue. Detector wants steady white.',s:'Make three equal copies delayed by 0, ⅓ and ⅔ of a period and join them: at every moment each copy shows a different colour. A prism with matched delays gives white only a third of the time.',t:'Delay turns a colour sequence into a colour sum.'},
+ {n:'Chopper',p:'2 blocks, turntable',g:'Steady beam. Detector wants a 2 Hz square, and the turntable turns once a second.',s:'Two blocks on opposite sides of the table: rate = turns per second × blades, and the block’s width sets the duty.',t:'How a chopper wheel works.'},
+ {n:'Fizeau’s wheel',p:'toothed wheel on a turntable, far mirror',g:'Light goes through a gap in a spinning toothed wheel to a far mirror and back. Detector behind the wheel wants darkness.',s:'Spin so a tooth arrives just as the light returns; twice as fast and it slips through the next gap. Spin rate and path length give the speed of light.',t:'The 1849 speed-of-light experiment, at slow-light scale.'},
+ {n:'Frozen lighthouse',p:'mirror on a turntable',g:'A laser flashes once a second at a mirror on a turntable. Detector wants every flash.',s:'Spin at 1 turn a second (half that if both faces reflect), so the mirror is at the same angle at every flash, then nudge the phase so the frozen beam points at the detector.',t:'A strobe freezes motion when the rates match.'},
+ {n:'Slow beats',p:'beam splitter',g:'Two lasers swell at 1.5 Hz and 2 Hz. Detector wants a pattern that repeats every 2 s.',s:'Join them into one beam. The mean stays steady, but the flicker fades in and out at 0.5 Hz.',t:'Beats: two close rates make a slow envelope.'},
+ {n:'Spell it',p:'beam splitters, mirrors',g:'A laser sends one short pulse every four bit lengths. Detector wants the bit pattern 1101.',s:'Join copies delayed by 0, 1 and 3 bit lengths.',t:'Delay lines as memory; patterns built from copies.'},
+ {n:'Polarized AND',p:'polarizer, beam splitter',g:'Two lasers carry on/off patterns, one upright and one flat. Detector wants light only when both are on.',s:'Join them through a polarizer at 45°, which passes half of each. The detector’s threshold sits above one input, so only both together reach it.',t:'Passive optics on incoherent light only add: AND and OR need a threshold, and XOR is impossible.'}];
+document.getElementById('pcards').innerHTML=PZ.map(z=>`<div class="card"><h3>${z.n}${z.lv?`<span class="tag">Level ${z.lv}</span>`:''}</h3><dl><dt>Pieces</dt><dd>${z.p}</dd><dt>Goal</dt><dd>${z.g}</dd><dt>Solution</dt><dd>${z.s}</dd><dt>Teaches</dt><dd>${z.t}</dd></dl></div>`).join('');
+
+const STYLE='Style: warm handcrafted walnut and brass, physically based rendering, beams like real lasers in light haze, additive colour so overlapping beams turn white, soft bloom, shallow depth of field, calm and premium, no text, no logos.';
+const PR=[
+ ['Hero shot, 16:9','A three-quarter top-down view of an open shallow walnut wooden box on a dark table. Inside, thin red, green and blue laser beams cross the floor of the box at a constant low height, bouncing off small brass-framed mirrors and passing through a clear glass prism that fans a white beam into a rainbow. The beams cast coloured glow and caustics on the wood grain. Small brass detectors are set into the inner walls, one with a glowing bulb. Round slots in the walls are where the beams enter.'],
+ ['On a tablet, 16:9','A pair of hands holding an iPad in landscape over a wooden desk. On screen is a 3D puzzle game: a walnut box seen from above at a slight tilt, glowing laser beams bending through glass lenses, a velvet-lined tray of optical pieces down the right edge, and a finger dragging a small mirror with a brass rotation knob. Soft window light.'],
+ ['Piece tray, 1:1','A close-up of a wooden compartment tray lined with dark green velvet, holding optical puzzle pieces in fitted slots: a small round convex lens, a concave lens, a flint glass prism with a faint yellow tint, a rectangular glass slab, two brass-backed mirrors, a grey polarizer disc with an engraved axis line, red, green and blue filter slides, and a carved walnut blocking piece. Each slot has a small engraved brass plate.'],
+ ['Detector designs sheet, 1:1','A product design sheet of six brass light detectors for a puzzle game, shown from the front on dark walnut. Each has a dark glass aperture and a small spec plate: a coloured glass jewel, a disc with an etched polarization line, a needle gauge with a green band, miniature caliper jaws, and a tiny pilot lamp. Some detectors have a lit filament bulb on top, some are dark.'],
+ ['Lens and block, 16:9','A macro photograph inside a wooden box: a wide green laser beam passes a small walnut block and then a convex glass lens. The beam converges to a bright focus and spreads into two glowing wedges with a dark gap between them. Fine dust floats in the beam. The lens edge catches a sharp highlight.'],
+ ['Turntable lighthouse, 16:9','A circular walnut turntable set into the floor of a wooden box, with brass degree marks around its rim and a small mirror at its centre. A red laser hits the spinning mirror and sweeps around the box like a lighthouse, shown with a faint motion trail. A brass detector on the far wall flashes as the beam passes.'],
+ ['Polarization level, 16:9','Inside a wooden box at night: a green laser reflects off a tilted glass slab at a steep angle. The reflected beam is crisp and bright, the transmitted beam slightly dimmer. Three grey polarizer discs on small brass stands show engraved axis arrows. A detector plate shows an etched vertical line glowing green. Cool moonlight mixed with warm lamp light.'],
+ ['Pieces turnaround, 1:1','An isometric collection of optical game pieces on a plain warm grey background, evenly spaced like a toy catalogue. Every piece stands upright, shaped like its outline seen from above extruded straight up to the same height: a convex lens as an upright glass bar with two curved faces, a concave lens held upright in a brass clamp, an equilateral prism and a right-angle prism standing on their triangular faces, a glass slab as an upright pane, a brass-backed mirror on a small stand, a cube beam splitter, a slit plate, red, green and blue filters and a grey polarizer as upright slides in brass frames on stands, a flat-faced walnut block, and a walnut turntable with a brass degree ring. Nothing lies flat. Consistent soft studio light and contact shadows.'],
+ ['Gameplay view, 16:9','Looking steeply down, about 65 degrees, into an open shallow walnut box on a dark table, as a player sees it on a tablet. The near wall is cut low, so the whole floor is visible. Red, green and blue laser beams run at one low height between upright brass-framed mirrors, a glass prism standing on its triangular face and two upright cylindrical glass lenses, and end in brass detectors set into the walls. Every piece and every beam is in clear view; nothing hides behind a wall.'],
+ ['Detectors from above, 1:1','Looking straight down at four brass light detectors set into the top edge of a walnut box wall, as the player sees them. Each camera-lens aperture faces into the box, and the spec dials sit on each detector’s top face: a red glass jewel, a disc with an etched polarization line, a needle gauge with a green band, miniature calipers, a small round green oscilloscope screen showing a still square-wave trace, and a two-hand brass clock dial. A filament bulb glows on one detector.'],
+ ['Modulated beams, 16:9','Inside a walnut box in a dim room, three laser beams carry visible patterns that travel along them like beads of light. A red beam is broken into long and short dashes. A green beam swells brighter and dimmer along its length in a smooth, slow wave. A third beam changes colour along its length in steps of red, green and blue, and passes through a glass prism standing on its triangular face, which sends each colour step a different way. Brass detectors with small round green oscilloscope screens wait at the walls.']];
+document.getElementById('prompts-list').innerHTML=PR.map((p,i)=>`<div class="prompt"><div class="ph"><h3>${p[0]}</h3><button data-cp="${i}">Copy</button></div><p>${p[1]} ${STYLE}</p></div>`).join('');
+document.getElementById('prompts-list').addEventListener('click',async e=>{const b=e.target.closest('[data-cp]');if(!b)return;const p=PR[+b.dataset.cp];try{await navigator.clipboard.writeText(p[1]+' '+STYLE);b.textContent='Copied'}catch{b.textContent='Select the text to copy'}setTimeout(()=>b.textContent='Copy',1600)});
+
+const Q=[
+ ['Placement: free, grid, or peg holes?','Free / soft snap to 5 mm / pegboard holes','Free placement with soft snap and 15° detents that can be overridden. Brewster and prism levels need fine angles; pegboards make them unsolvable.'],
+ ['How exact must a solution be?','Exact angle / tolerance bands / continuous score','Bands on every detector, wide early and narrower later. Never ask for better than ±1°.'],
+ ['Scoring','Pieces used / intensity margin / time','Three stars: solved; solved with a spare piece left; solved above a stretch intensity. No timers.'],
+ ['Do pieces have adjustable properties?','Fixed per piece / sliders','Fixed and labelled (crown n=1.50, flint n=1.62). The index is part of a piece’s identity, shown by glass tint. Sliders only in the sandbox.'],
+ ['Are mirrors one-sided?','Both sides / silvered front and dark back','One-sided. Doubles the angle space and avoids accidental solutions.'],
+ ['Polarizer axis: separate dial or part of rotation?','Dial / fixed variants','Separate dial with 15° clicks. In a top-down 2D board the axis turns around the beam, not in the board plane.'],
+ ['How to show polarization, which is invisible?','Never / loupe tool / always-on shimmer','An analyser loupe the player drags over beams: it shows the axis as moving ripples. Off by default, like real light.'],
+ ['How to stop trivial fixes?','Sealed zones / piece limits / detector shrouds','Sealed glass covers plus detector hoods that only accept light within ±30° of straight on.'],
+ ['Timing goals: how does the player read them?','Number / blinking lamp / folded scope / sound','A small round green scope folds the light at the target period, so a match stands still: engraved target line, dashed live line, a ring that fills while it holds. Needles, not blinking lamps. A tick sound when in step; numbers on long-press.'],
+ ['Win with moving parts','Instant / sustained','Each goal must pass for max(1.5 s, 2 periods), and drops only after failing for 0.5 s.'],
+ ['How fast is slow light, and is it on by default?','1000 / 500 / 250 mm/s; on or off','500 mm/s, on: a 1 Hz pattern is 500 mm long, so every path shows a cycle or two. Players can turn it off, except in delay levels.'],
+ ['How strict is a timing match?','Exact / tolerance bands / score','Rate within ±5%, shape correlation ≥ 0.92, duty within ±0.08, with a dead band before failing. Sine and triangle count as the same goal.'],
+ ['Flashing limits','Free / caps / caps plus a Reduce flashing mode','Caps (2.5 Hz, 3 colour steps and 5 bits a second), bloom from averages, and Reduce flashing. Test captured play with a flash analyser before release.'],
+ ['Should a pattern move geometry (a laser that sweeps, a mirror that wobbles)?','No / scripted sweeps / sliders','Not yet. Turntables already cover scanning; sliders come later.'],
+ ['Coherent interference, or just adding intensities?','Add intensities / full coherent fields','Add intensities, as this solver does. Coherent fields would allow XOR, but every splitter level would then hinge on sub-micron path lengths. Keep interference for the wave chapter’s screens.'],
+ ['Are detector thresholds shown?','Hidden / bands on the dials / numbers','Shown: the green band on each gauge and the engraved target on each scope. Exact numbers on long-press.'],
+ ['Does each colour travel at a different speed in glass?','One speed / v/n(λ)','Yes, v/n(λ), as here. With the exaggerated dispersion, 70 mm of flint puts blue about 11 ms behind red: too small to see, but consistent.'],
+ ['With slow light, should a spinning mirror throw a curved beam?','Straight beams with delays / true spiral','Physically the beam is a spiral, like water from a swinging garden hose. The prototype draws straight beams with delays. Embrace the spiral in the 3D version: it’s beautiful and it shows that light takes time.'],
+ ['Should the box’s clock be visible?','Hidden / dial on the frame / only on sync detectors','Only where it matters: on sync detectors, and as a small brass dial on the frame in levels with sync goals.'],
+ ['Reduce flashing: on by default, or asked at first launch?','Follow the system / ask once / always on','Follow prefers-reduced-motion, the only signal browsers give, and also ask once, at the first level with a modulated laser, showing both looks.'],
+ ['Do goals latch once met, or must all hold at the same time?','Latch / all at once','All at once, as here, with a hold ring on each goal so the player sees which one is slipping. Latching would let a lucky moment count.'],
+ ['Does zoom change the flash-area budget and band spacing?','Ignore / cap zoom / runtime check','Yes: zooming in makes a pulsing spot bigger on screen. Add a runtime check that measures the area changing brightness and lowers the depth near the WCAG limit.'],
+ ['Wave optics (slits, fringes)','Skip / fake / real on screens','Real Huygens sum on screens only, in its own late chapter.'],
+ ['Dispersion strength','Real / exaggerated','About 7× real flint, the same everywhere, and said so in the in-game glossary.'],
+ ['Beam height and camera','Fixed top-down / tilted / free orbit','Fixed tilt of about 35° with a gentle parallax on drag; top-down toggle for precision.'],
+ ['Renderer for the artifact','Canvas 2D / Three.js / raw WebGL','Three.js (pinned UMD from cdnjs) with a custom beam shader; this Canvas 2D version as fallback and reference.'],
+ ['Haptics and sound','None / vibration / audio','No vibration on iOS web. Glass-harmonica tones: each lit detector adds a note to a chord.'],
+ ['Level count and chapters','–','About 60 levels in 6 chapters: reflection, refraction and colour, lenses, polarization, motion and timing, waves.'],
+ ['Art direction','Victorian brass lab / modern wooden toy','Modern wooden toy with brass fittings. Avoid steampunk clutter so beams stay the star.'],
+ ['Saving progress','None / local storage','Local storage inside the artifact; a copyable code for moving progress between devices.']];
+document.getElementById('qtable').innerHTML=Q.map(r=>`<tr><td><b>${r[0]}</b></td><td>${r[1]}</td><td class="lean">${r[2]}</td></tr>`).join('');
+
+const PLN=[['1. Solver core','Done in this sketch: ray fans, exact segments and arcs, Fresnel, Mueller matrices per ray, dispersion, optical path length, detectors, turntables. Next: adaptive edge refinement, one-sided mirrors, piece collisions, and an automatic test page.'],
+ ['2. Level format and editor','JSON levels (fixed pieces, tray, zones, detector specs, solutions). An in-game editor plus a solution checker that runs every saved solution after each solver change.'],
+ ['3. 3D renderer','Three.js scene: walnut box, PBR pieces, HDR beam ribbons from solver tubes, floor light map, bloom. Keep the 2D view as the precision toggle.'],
+ ['4. Touch polish','Finger-offset dragging, two-finger twist, nudges, long-press cards, undo, sealed zones, turntable flick tuning on real iPads.'],
+ ['5. Content','Chapters 1–3 (about 30 levels) with playtests; tune tolerances from where players actually stop.'],
+ ['6. Polarization, timing, waves','Timing is done in this sketch: modulated lasers, slow light, rhythm and steady goals with the folded scope, Reduce flashing. Next: analyser loupe, quarter-wave plate, sliders, the delay coil and clocked gate, a runtime flash-area check, and the screen-only wave pass for slits.']];
+document.getElementById('plancards').innerHTML=PLN.map(p=>`<div class="card"><h3>${p[0]}</h3><p style="margin:0">${p[1]}</p></div>`).join('');
+
+/* detector figure */
+document.getElementById('detfig').innerHTML=`<svg viewBox="0 0 520 330" role="img" aria-label="Detector with spec plate: colour jewel, polarization disc, intensity gauge, width calipers and a round timing scope">
+ <defs><linearGradient id="br" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#e8c272"/><stop offset=".5" stop-color="#9a7232"/><stop offset="1" stop-color="#d8af5e"/></linearGradient>
+ <radialGradient id="bulb"><stop offset="0" stop-color="#fffbe0"/><stop offset=".5" stop-color="#ffe08a"/><stop offset="1" stop-color="#ffb84a" stop-opacity="0"/></radialGradient>
+ <linearGradient id="beam" x1="0" x2="1"><stop offset="0" stop-color="#ff4a3a" stop-opacity="0"/><stop offset="1" stop-color="#ff6a55"/></linearGradient></defs>
+ <rect width="520" height="330" fill="#24170e"/>
+ <rect x="0" y="146" width="150" height="10" fill="url(#beam)"/><rect x="0" y="149" width="150" height="4" fill="#ffd8cc" opacity=".8"/>
+ <circle cx="235" cy="58" r="40" fill="url(#bulb)"/><circle cx="235" cy="58" r="12" fill="#fff6d0"/><rect x="226" y="68" width="18" height="16" fill="#9a7232"/>
+ <rect x="150" y="84" width="170" height="190" rx="8" fill="url(#br)"/>
+ <rect x="150" y="116" width="10" height="70" fill="#0d0907"/><rect x="150" y="140" width="10" height="22" fill="#ffe6dc" opacity=".8"/>
+ <rect x="182" y="102" width="122" height="156" rx="6" fill="#1a110a" stroke="#6b4a22"/>
+ <circle cx="212" cy="132" r="15" fill="none" stroke="#8fe6a8" stroke-width="2.5"/><circle cx="212" cy="132" r="10" fill="#ff4a3a"/>
+ <circle cx="274" cy="132" r="15" fill="none" stroke="#8fe6a8" stroke-width="2.5"/><path d="M274 120 V144" stroke="#eee" stroke-width="3"/>
+ <circle cx="212" cy="180" r="15" fill="none" stroke="#7a6040" stroke-width="2.5"/><path d="M200 184 A12 12 0 0 1 224 184" fill="none" stroke="#555" stroke-width="5"/><path d="M206 179 A9 9 0 0 1 214 175" fill="none" stroke="#8fe6a8" stroke-width="5"/><path d="M212 184 L203 177" stroke="#fff" stroke-width="2"/>
+ <circle cx="274" cy="180" r="15" fill="none" stroke="#8fe6a8" stroke-width="2.5"/><path d="M266 172 V188 M282 172 V188 M266 180 H282" stroke="#eee" stroke-width="2"/>
+ <radialGradient id="scp" cx=".45" cy=".4"><stop offset="0" stop-color="#1d4a2a"/><stop offset="1" stop-color="#07170c"/></radialGradient>
+ <circle cx="243" cy="230" r="21" fill="url(#scp)" stroke="#8fe6a8" stroke-width="2.5"/>
+ <path d="M224 230 H262 M243 211 V249" stroke="#2f6a40" stroke-width=".8"/>
+ <path d="M227 238 H231 V222 H239 V238 H247 V222 H255 V238 H259" fill="none" stroke="#c9f5d4" stroke-width="1.6"/>
+ <path d="M227 239.5 H232 V223.5 H240 V239.5 H248 V223.5 H256 V239.5 H259" fill="none" stroke="#ff8a70" stroke-width="1.6" stroke-dasharray="2.2 1.8"/>
+ <g font-family="Archivo, sans-serif" font-size="15" fill="#f5ece1">
+  <text x="345" y="62">Lit bulb: all met</text>
+  <text x="345" y="122">Colour jewel</text><text x="345" y="142">Polarization disc</text>
+  <text x="345" y="176">Intensity gauge</text><text x="345" y="196">Width calipers</text>
+  <text x="345" y="226">Timing scope:</text><text x="345" y="246">folded trace</text>
+  <text x="16" y="132">beam in</text></g>
+ <g stroke="#b88a3e" stroke-width="1"><path d="M340 58 H262"/><path d="M340 118 H304"/><path d="M340 172 H304"/><path d="M340 230 H266"/></g>
+ <text class="cap" x="16" y="306" font-family="Archivo, sans-serif" font-size="14" fill="#cdb9a3">Green ring = condition met. Here the intensity is still too low.</text>
+</svg>`;
+
+/* validation table: computed live by the solver itself */
+function vtest(){
+ const save=pieces,saveL=lvl;lvl={tray:[],fixed:[]};const res=[];
+ const run1=(ps)=>{pieces=ps.map(p=>mkPiece(p));return solve(true)};
+ const D=()=>measure(pieces.find(p=>p.type==='det'),OUTv);let OUTv;
+ const n=1.5,R0=((n-1)/(n+1))**2;
+ OUTv=run1([{type:'src',x:100,y:300,rot:0,props:{c:'g',w:8}},{type:'slab',x:500,y:300,rot:Math.PI/2+5*D2R,props:{A:1.5,B:0}},{type:'det',x:150,y:362,rot:0,props:{aw:60,spec:{}}}]);
+ let v1=D();if(v1.I<.01){OUTv=run1([{type:'src',x:100,y:300,rot:0,props:{c:'g',w:8}},{type:'slab',x:500,y:300,rot:Math.PI/2+5*D2R,props:{A:1.5,B:0}},{type:'det',x:150,y:238,rot:0,props:{aw:60,spec:{}}}]);v1=D()}
+ res.push(['Reflection from both faces of a slab near normal incidence (n = 1.5)',(2*R0/(1+R0)*100).toFixed(1)+'% (4% per face)',pct(v1.I)]);
+ OUTv=run1([{type:'src',x:0,y:470,rot:0,props:{c:'g',w:10}},{type:'slab',x:300,y:470,rot:-33.69*D2R,props:{A:1.5,B:0}},{type:'det',x:481,y:34,rot:Math.PI/2,props:{aw:50,spec:{}}}]);
+ const v2=D();res.push(['Reflection at Brewster’s angle (56.3°) from unpolarized light','100% s-polarized',Math.round(v2.dop*100)+'% polarized at '+Math.round(v2.ang)+'°']);
+ const tir=(A)=>{OUTv=run1([{type:'src',x:510,y:120,rot:Math.PI/2,props:{c:'g',w:8}},{type:'rprism',x:500,y:300,rot:0,props:{A,B:0}},{type:'det',x:250,y:313.3,rot:0,props:{aw:40,spec:{}}}]);return D().I};
+ res.push(['Total internal reflection at 45° inside glass','n = 1.5 reflects (critical 41.8°); n = 1.35 leaks (critical 47.8°)','n = 1.5: '+pct(tir(1.5))+' arrives; n = 1.35: '+pct(tir(1.35))]);
+ // Malus: polarizer 45 on vertical
+ let o=run1([{type:'src',x:50,y:300,rot:0,props:{c:'g',w:10,pol:0}},{type:'polar',x:300,y:300,rot:0,props:{ax:45}},{type:'polar',x:500,y:300,rot:0,props:{ax:90}},{type:'det',x:800,y:300,rot:Math.PI,props:{aw:40,spec:{}}}]);
+ const d3=pieces.find(p=>p.type==='det');res.push(['Three polarizers (0°, 45°, 90°)','25%',pct(measure(d3,o).I)]);
+ // lens focal length: find where tubes cross
+ o=run1([{type:'src',x:50,y:300,rot:0,props:{c:'g',w:10}},{type:'lens',x:400,y:300,rot:0,props:{A:1.5,B:0,R:150}}]);
+ const TP=(T,i)=>T[i+10]*T[i+13];let fx=0,fw=0;for(let i=0;i<o.tubes.length;i+=TS){const T=o.tubes,x0=T[i+2],X0=T[i+6],y0=T[i+3],Y0=T[i+7];if(x0>405&&X0>x0&&Math.abs(Y0-y0)>1e-6&&(y0-300)*(Y0-300)<0){const t=(300-y0)/(Y0-y0);fx+=(x0+t*(X0-x0))*TP(T,i);fw+=TP(T,i)}}
+ const thick=1/(.5*(2/150-.5*16/(1.5*150*150)));res.push(['Lens focus, R = 150, t = 16, n = 1.5','≈ '+thick.toFixed(0)+' mm from centre (thick lens)',fw?((fx/fw)-400).toFixed(0)+' mm (solver)':'–']);
+ // energy conservation through slab at 45
+ o=run1([{type:'src',x:50,y:300,rot:0,props:{c:'g',w:10}},{type:'slab',x:400,y:300,rot:Math.PI/4,props:{A:1.5,B:0}}]);
+ let wallP=0;for(let i=0;i<o.tubes.length;i+=TS){const T=o.tubes,X0=T[i+6],Y0=T[i+7],X1=T[i+8],Y1=T[i+9];const onWall=(v,w)=>v<.5||v>W-.5||w<.5||w>H-.5;if(onWall(X0,Y0)&&onWall(X1,Y1))wallP+=TP(T,i)}
+ res.push(['Energy into walls after a slab at 45°','100% (R + T = 1)',pct(wallP)]);
+ // timing rows: sample the detector straight from the solved paths, as the ring buffer does
+ const so=opts.slow;opts.slow=true;const Pv=[0,0,0],Sv=[0,0,0,0],G=(c,m)=>({c,w:8,pol:c==='g'&&m.kind==='polar'?0:null,mod:m});
+ const samp=(o,N,t0,hz)=>{const d=o.det[pieces.find(p=>p.type==='det').id],x=new Float64Array(N);for(let i=0;i<N;i++){detAt(d,o,t0+i/hz,Pv,Sv);x[i]=(Pv[0]+Pv[1]+Pv[2])/REF}return x};
+ o=run1([{type:'src',x:0,y:300,rot:0,props:G('g',{kind:'polar',wave:'saw',f:1,a0:0,span:180})},{type:'polar',x:500,y:300,rot:0,props:{ax:0}},{type:'det',x:968,y:300,rot:Math.PI,props:{aw:40,spec:{}}}]);
+ let x=samp(o,4*SR,10,SR),jw=judgeWave({wave:'sine',f:1},x,10*SR);
+ res.push(['Polarization turning 180° per second, through a fixed polarizer (Malus’s law in time)','a 1 Hz sine, mean 50%',fmtHz(jw.f)+', sine match '+Math.round(jw.r*100)+'%, mean '+pct(jw.mean)]);
+ const two=[{type:'src',x:0,y:480,rot:0,props:G('r',{kind:'intensity',wave:'sine',f:1})},{type:'src',x:480,y:0,rot:Math.PI/2,props:G('r',{kind:'intensity',wave:'sine',f:1,phase:.5})},{type:'split',x:480,y:480,rot:-Math.PI/4,props:{R:.5}},{type:'det',x:968,y:480,rot:Math.PI,props:{aw:40,spec:{}}}];
+ const js1=judgeSteady(samp(run1(two),4*SR,10,SR)),js0=judgeSteady(samp(run1([two[0],two[3]]),4*SR,10,SR));
+ res.push(['Two equal 1 Hz sines in anti-phase, joined by a 50% splitter','steady: flicker depth 0% (one alone ≈ 98%: depth uses the 5th and 95th percentiles)','depth '+pct(js1.m)+' (one alone: '+pct(js0.m)+')']);
+ const HZ=480,lag=(ps)=>{const o=run1(ps),q=o.srcs[0].props,N=5*HZ,L=3*HZ,d=samp(o,N,12,HZ),e=new Float64Array(N+L),st=new Float64Array(12);for(let i=0;i<N+L;i++){srcState(q,12+(i-L)/HZ,st);e[i]=st[0]+st[4]+st[8]}
+  const md=d.reduce((a,b)=>a+b,0)/N,me=e.reduce((a,b)=>a+b,0)/(N+L);let bk=0,bv=-1e9;for(let k=0;k<=L;k++){let c=0;for(let i=0;i<N;i++)c+=(d[i]-md)*(e[i+L-k]-me);if(c>bv){bv=c;bk=k}}
+  const h=o.det[pieces.find(p=>p.type==='det').id].hits;return{lag:bk/HZ,s:Math.max(...h.map(h=>h.s))}};
+ const pul={kind:'intensity',wave:'pulse',f:.25,duty:.2},dl=[{type:'src',x:0,y:300,rot:0,props:G('g',pul)},{type:'det',x:968,y:300,rot:Math.PI,props:{aw:40,spec:{}}}];
+ const l0=lag(dl),l1=lag([dl[0],{type:'slab',x:500,y:300,rot:0,props:{A:1.5,B:0}},dl[1]]);
+ res.push(['Slow light: pulse delay across the box, by cross-correlation; then through a 70 mm slab, n = 1.5','path / v = '+l0.s.toFixed(0)+' mm ÷ 500 mm/s = '+(l0.s/V).toFixed(3)+' s; slab adds (n − 1)·70 / v = 70 ms',l0.lag.toFixed(3)+' s; with slab +'+Math.round((l1.lag-l0.lag)*1000)+' ms']);
+ opts.slow=so;pieces=save;lvl=saveL;return res}
+
+/* ======================= boot ======================= */
+function start(data){
+ const ro=new ResizeObserver(()=>resize());ro.observe(stage);resize();
+ load(data&&data.lvl||'sandbox');
+ if(data&&data.pcs){pieces=data.pcs;nid=Math.max(1,...pieces.map(p=>p.id))+1;renderTray();renderSel();dirty=true}
+ try{document.getElementById('vtable').innerHTML=vtest().map(r=>`<tr><td>${r[0]}</td><td>${r[1]}<br><span class="small">got ${r[2]}</span></td></tr>`).join('');document.getElementById('vnote').textContent='The "got" values are computed live by the solver on this page.'}catch(err){document.getElementById('vnote').textContent='Validation could not run: '+err.message}
+ requestAnimationFrame(frame);
+}
+window.claude?.hot?.snapshot?.(()=>({lvl:lvl&&lvl.id,pcs:pieces.map(({rb,tm,scY,...p})=>p)}));
+window.__lb={load,showSolution,vtest,get pieces(){return pieces},solve:()=>solve(true),measure,checks,isSolved,get out(){return OUT},step,realtime(){manual=false;last=performance.now()},
+ get t(){return simT},opts,levels:LEVELS.map(l=>l.id),detAt,srcState,judge:judgeWave,fold,get perf(){return{draw:drawMs.slice(),quads:lastQuads}},render,setDirty(){dirty=true}};
+window.claude?.hot?.ready?window.claude.hot.ready(start):start(window.claude?.hot?.data??{});
+}
+</script>
+</body>
+</html>

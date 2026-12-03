@@ -1,0 +1,154 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Lightbox</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@75..125,400..800&display=swap" rel="stylesheet">
+<script type="importmap">
+{
+  "imports": {
+    "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+    "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
+  }
+}
+</script>
+<style>
+/* Lightbox: a walnut box of light. Dark walnut ground, oak accents, warm-white ink; beam colours only inside the box. */
+:root{color-scheme:dark;--bg:#1e140d;--bg2:#271a11;--panel:#2f2016;--line:#4a3424;--ink:#f5ece1;--mute:#cdb9a3;--oak:#c58f58;--red:#ff6a57;--ok:#8fe6a8}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%;margin:0}
+body{background:var(--bg);color:var(--ink);font:15px/1.45 Archivo,system-ui,sans-serif;font-variation-settings:"wdth" 100;overflow:hidden}
+h1,h2,h3,h4{font-variation-settings:"wdth" 80;letter-spacing:-.01em;line-height:1.1;margin:0}
+button,select{font:inherit;color:var(--ink);background:var(--panel);border:1px solid var(--line);border-radius:8px;min-height:44px;padding:8px 13px;cursor:pointer}
+button:hover{border-color:var(--oak)}
+button:focus-visible,select:focus-visible,input:focus-visible,a:focus-visible{outline:2px solid var(--oak);outline-offset:2px}
+button[aria-pressed=true]{background:var(--oak);color:#1e140d;border-color:var(--oak);font-weight:700}
+button[disabled]{opacity:.38;cursor:default}
+a{color:var(--oak)}
+.app{height:100%;display:flex;flex-direction:column}
+/* top bar */
+.bar{flex:none;display:flex;align-items:center;gap:10px 14px;padding:5px 12px;border-bottom:1px solid var(--line);background:var(--bg)}
+.brand{font-size:24px;font-weight:800;white-space:nowrap}
+.levels{display:flex;gap:4px;overflow-x:auto;flex:1;padding:2px;scrollbar-width:thin;scroll-padding:12px}
+.chip{flex:none;min-width:44px;padding:6px 11px;font-variant-numeric:tabular-nums}
+.chip .t{display:none}
+@media(min-width:1440px){.chip .t{display:inline;margin-left:6px;font-weight:500}.chip[aria-pressed=true] .t{font-weight:700}}
+.design{white-space:nowrap;min-height:44px;display:inline-flex;align-items:center;padding:0 4px;font-weight:600}
+.design[hidden]{display:none}
+/* main area */
+.rig{flex:1;min-height:0;display:grid;grid-template-columns:minmax(0,1fr) 340px}
+.viewcol{display:flex;flex-direction:column;min-height:0}
+.view{position:relative;flex:1;min-height:0;background:#120c08;overflow:hidden;touch-action:none;-webkit-user-select:none;user-select:none}
+.view canvas.gl{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none}
+.msg{position:absolute;inset:0;display:grid;place-content:center;text-align:center;padding:24px;color:var(--mute);font-size:17px;max-width:none}
+.msg[hidden]{display:none}
+.msg.err{color:var(--ink)}
+.msg b{display:block;color:var(--ink);margin-bottom:6px;font-size:19px}
+.hud{position:absolute;left:10px;top:10px;display:flex;gap:8px;align-items:center;pointer-events:none;flex-wrap:wrap}
+.lvname{background:rgba(20,13,8,.78);border:1px solid var(--line);border-radius:999px;padding:4px 12px;font-weight:700;font-size:14px;color:var(--ink)}
+.solved{background:rgba(20,13,8,.85);border:1px solid var(--ok);color:var(--ok);border-radius:999px;padding:4px 12px;font-weight:700;font-size:14px}
+.solved[hidden]{display:none}
+.flash{position:absolute;left:50%;bottom:12px;transform:translateX(-50%);background:rgba(20,13,8,.9);border:1px solid var(--red);color:var(--ink);border-radius:10px;padding:8px 14px;font-size:14px;opacity:0;transition:opacity .2s;pointer-events:none;max-width:calc(100% - 24px)}
+.flash.on{opacity:1}
+.tools{flex:none;display:flex;flex-wrap:wrap;gap:6px;padding:7px 10px;border-top:1px solid var(--line);background:var(--bg)}
+.tools .sp{flex:1}
+/* drawer */
+.drawer{overflow-y:auto;border-left:1px solid var(--line);background:var(--bg2);padding:10px;display:flex;flex-direction:column;gap:10px}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:10px 12px}
+.panel h2{font-size:20px;font-weight:800;margin-bottom:4px}
+.panel h3{font-size:16px;font-weight:700;margin-bottom:8px}
+.note p{margin:0;color:var(--mute);font-size:14px}
+.note b{color:var(--ink)}
+#tray{display:grid;grid-template-columns:repeat(auto-fill,minmax(78px,1fr));gap:6px}
+.ti{display:flex;flex-direction:column;align-items:center;gap:2px;padding:6px 4px;font-size:12.5px;line-height:1.2;text-align:center;touch-action:none;-webkit-user-select:none;user-select:none;position:relative}
+.ti svg{width:40px;height:30px}
+.ti b{position:absolute;top:3px;right:6px;font-size:13px;color:var(--oak)}
+.ti[disabled]{opacity:.35}
+.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:6px 0}
+.row label{font-size:14px;color:var(--mute);min-width:70px}
+.row output{font-variant-numeric:tabular-nums;font-size:14px;white-space:nowrap}
+.row.nudge button{flex:1;padding:8px 4px;min-width:44px}
+input[type=range]{flex:1;accent-color:var(--oak);min-height:36px}
+input[type=text]{font:inherit;color:var(--ink);background:var(--bg2);border:1px solid var(--line);border-radius:8px;min-height:44px;padding:8px 10px;flex:1;width:8em;letter-spacing:.08em}
+.small{font-size:13.5px;color:var(--mute);margin:4px 0}
+.ink{color:var(--ink)}
+.axrow{display:flex;gap:10px;align-items:center}
+.axdial{width:76px;height:76px;flex:none;touch-action:none;cursor:pointer}
+.axdial.off{cursor:default;opacity:.7}
+.axbg{fill:#17100b;stroke:#c99a50;stroke-width:3}
+.axt line{stroke:#d8c39a;stroke-width:1.5}
+.axn{stroke:#fff4dc;stroke-width:3.4;stroke-linecap:round}
+.axhub{fill:#c99a50}
+.axctl{flex:1;display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+.axctl label{font-size:14px;color:var(--mute)}
+.srow{display:flex;gap:10px;align-items:center;font-size:13.5px;line-height:1.35;padding:4px 0}
+.srow svg{flex:none;width:52px;height:20px;background:#140d08;border:1px solid var(--line);border-radius:5px}
+.det{border-top:1px solid var(--line);padding:8px 0 6px}
+.det:first-child{border-top:0;padding-top:0}
+.det h4{font-size:15px;display:flex;gap:8px;align-items:center;margin-bottom:4px}
+.dstat{margin-left:auto;font-size:13px;color:var(--ok);font-weight:600}
+.lamp{width:12px;height:12px;border-radius:50%;background:#4a3424;flex:none}
+.lamp.on{background:var(--ok);box-shadow:0 0 8px var(--ok)}
+.crit{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:2px 8px;font-size:13.5px;align-items:baseline}
+.crit .k{color:var(--mute)}
+.crit .v{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+.crit .y{color:var(--ok)}.crit .n{color:var(--red)}
+.ring{width:14px;height:14px;vertical-align:-2px;margin-right:4px}
+.scope{display:block;width:100%;height:86px;margin-top:6px;border-radius:7px;border:2px solid #6b4a22;background:#06120a;box-shadow:inset 0 0 14px rgba(0,0,0,.8)}
+.legend{font-size:12.5px;color:var(--mute);margin:6px 0 0}
+/* narrow: the drawer stacks under the view and the app scrolls */
+@media(max-width:900px){
+  .app{display:block;overflow-y:auto;overflow-x:hidden}
+  .rig{display:block}
+  .view{height:min(72vw,62vh);flex:none}
+  .drawer{border-left:0;overflow:visible}
+}
+@media(max-width:600px){
+  .bar{flex-wrap:wrap;padding:4px 10px}
+  .brand{font-size:21px}
+  .design{margin-left:auto}
+  .levels{order:3;flex-basis:100%}
+  .tools button{padding:8px 10px;flex:1 1 auto}
+}
+@media(prefers-reduced-motion:reduce){.flash{transition:none}}
+</style>
+</head>
+<body>
+<div class="app" id="app">
+  <header class="bar">
+    <h1 class="brand">Lightbox</h1>
+    <nav class="levels" id="levels" aria-label="Levels"></nav>
+    <a id="design" class="design" href="#" target="_blank" rel="noopener" hidden>Design notes</a>
+  </header>
+  <main class="rig">
+    <section class="viewcol" aria-label="Board">
+      <div class="view" id="view">
+        <div class="msg" id="msg" role="status">Loading the 3D view…</div>
+        <div class="hud"><span class="lvname" id="lvname"></span><span class="solved" id="solved" hidden>Solved: every detector is lit</span></div>
+        <div class="flash" id="flash" role="status" aria-live="polite"></div>
+      </div>
+      <div class="tools" role="toolbar" aria-label="Board tools">
+        <button id="reset">Reset</button>
+        <button id="solve">Show a solution</button>
+        <button id="snap" aria-pressed="false" title="Snap to 15° and 5 mm">Snap</button>
+        <button id="top" aria-pressed="false">Top view</button>
+        <button id="rays" aria-pressed="false">Show rays</button>
+        <button id="calm" aria-pressed="false">Reduce flashing</button>
+      </div>
+    </section>
+    <aside class="drawer" aria-label="Pieces and detectors">
+      <section class="panel note"><h2 id="lvtitle"></h2><p id="lvnote"></p></section>
+      <section class="panel"><h3>Pieces</h3><div id="tray"></div><p class="small">Drag a piece onto the board, or tap to drop it in the middle. Drag it off the board to put it back.</p></section>
+      <section class="panel" id="sel"></section>
+      <section class="panel" id="srcp" hidden><h3>Incoming light</h3><div id="srcs"></div></section>
+      <section class="panel"><h3>Detectors</h3><div id="dets"></div></section>
+    </aside>
+  </main>
+</div>
+<script type="module" src="js/main.js" onerror="document.getElementById('msg').innerHTML='<b>The game could not start.</b> Its scripts did not load. Reload to try again.'"></script>
+<script>setTimeout(function(){var m=document.getElementById('msg');if(!window.__lbBooted&&m&&!m.hidden)m.innerHTML='<b>The game could not start.</b> Its scripts did not load. Reload to try again.';},20000)</script>
+</body>
+</html>
