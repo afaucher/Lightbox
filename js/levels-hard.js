@@ -1,5 +1,73 @@
 // Hard levels: several steps, a combination of effects, and at least one non-obvious idea.
 // Level objects use the same format as the basic levels in solver.js (fixed, tray, sol, zones, note, ...).
 // This file must not import solver.js (solver.js imports it).
-const TAU = Math.PI * 2;
-export const HARD = [];
+const TAU = Math.PI * 2, PI = Math.PI;
+const sq = (f) => ({ kind: 'intensity', wave: 'square', f, duty: .5 });
+export const HARD = [
+  { id: 'sorter', name: '17 Glass sorter', short: 'Glass sorter',
+    note: '<b>Glass sorter.</b> Two red lasers share one beam: the upright one flashes once a second, the sideways one twice a second. Detector A wants only the slow rhythm and detector B only the fast one. There is no beam splitter, and only one polarizer.',
+    hints: ['Glass both reflects and transmits, so the slab can split the beam.', 'Remember Brewster’s gate: at one angle, the light glass reflects is purely upright.', 'Put the slab on the beam at about 56° incidence so that its reflection lands on A. The light that carries on through the slab still has both rhythms: the polarizer, turned sideways (90°), keeps only the fast one, and the mirror sends it up to B.'],
+    fixed: [
+      { type: 'src', x: 0, y: 420, rot: 0, props: { c: 'r', w: 10, pol: 0, mod: sq(1) } },
+      { type: 'src', x: 0, y: 510, rot: 0, props: { c: 'r', w: 10, pol: 90, mod: sq(2) } },
+      { type: 'mirror', x: 44, y: 510, rot: -3 * PI / 4 },
+      { type: 'split', x: 44, y: 420, rot: PI / 4, props: { R: .3 } },
+      { type: 'wall', x: 44, y: 395, rot: 0, props: { w: 40, h: 14 } },
+      { type: 'det', x: 450, y: 606, rot: -PI / 2, props: { aw: 60, label: 'A', spec: { wave: { wave: 'square', f: 1, duty: .5 }, min: .033 } } },
+      { type: 'det', x: 880, y: 34, rot: PI / 2, props: { aw: 60, label: 'B', spec: { wave: { wave: 'square', f: 2, duty: .5 }, min: .05 } } }],
+    zones: [[0, 340, 110, 580]],
+    tray: [{ type: 'slab', n: 1, props: { A: 1.5, B: .004 } }, { type: 'polar', n: 1, props: { ax: 0 } }, { type: 'mirror', n: 1 }],
+    sol: [{ type: 'slab', x: 370, y: 416, rot: 32 }, { type: 'polar', x: 640, y: 409, rot: 0, props: { ax: 90 } }, { type: 'mirror', x: 880, y: 409, rot: -135 }] },
+  { id: 'invisible', name: '18 Invisible to glass', short: 'Invisible to glass',
+    note: '<b>Invisible to glass.</b> The only way through the partition is a sealed corridor with three glass plates in it, and every plate reflects away part of the green beam. Detector D wants most of the light, still upright. The plates are fixed.',
+    hints: ['Glass at Brewster’s angle reflects upright light but not sideways light.', 'A half-wave plate can turn the polarization on its way in, and another can turn it back on its way out.', 'Set a half-wave plate to 45° before the corridor: the light goes through sideways and the plates take almost nothing. A second plate at 45° after the corridor turns it upright again.'],
+    fixed: [
+      { type: 'src', x: 0, y: 320, rot: 0, props: { c: 'g', w: 10, pol: 0 } },
+      { type: 'wall', x: 360, y: 154, rot: 0, props: { w: 16, h: 308 } },
+      { type: 'wall', x: 360, y: 486, rot: 0, props: { w: 16, h: 308 } },
+      { type: 'wall', x: 534, y: 262, rot: 0, props: { w: 332, h: 12 } },
+      { type: 'wall', x: 534, y: 378, rot: 0, props: { w: 332, h: 12 } },
+      { type: 'slab', x: 440, y: 320, rot: 0.5836, props: { A: 1.5, B: .004 } },
+      { type: 'slab', x: 530, y: 320, rot: -0.5836, props: { A: 1.5, B: .004 } },
+      { type: 'slab', x: 620, y: 320, rot: 0.5836, props: { A: 1.5, B: .004 } },
+      { type: 'det', x: 850, y: 34, rot: PI / 2, props: { aw: 50, label: 'D', spec: { pol: { ang: 0, tol: 12, dop: .9 }, min: .7 } } }],
+    zones: [[352, 250, 708, 390]],
+    tray: [{ type: 'wave', n: 2, props: { ax: 0 } }, { type: 'mirror', n: 1 }],
+    sol: [{ type: 'wave', x: 200, y: 320, rot: 0, props: { ax: 45 } }, { type: 'wave', x: 760, y: 320, rot: 0, props: { ax: 45 } }, { type: 'mirror', x: 846, y: 310, rot: -134.75 }] },
+  { id: 'oclock', name: '19 Three o’clock', short: 'Three o’clock',
+    note: '<b>Three o’clock.</b> The green laser’s polarization turns half a circle every second, in step with the clock. Each detector wants one smooth swell a second, timed to the clock: A at twelve o’clock, B at three, C at six.',
+    hints: ['Behind a polarizer the light is brightest when the turning polarization lines up with the polarizer’s axis, so the dial sets when the swell comes.', 'The polarization starts upright at twelve and turns 45° every quarter second. A reflection turns it the other way round.', 'A polarizer at 0° swells at twelve, 90° at six. For three o’clock you would want 45°, but B’s light has bounced off a splitter, so its polarizer needs 135°.'],
+    fixed: [
+      { type: 'src', x: 0, y: 320, rot: 0, props: { c: 'g', w: 10, pol: 0, mod: { kind: 'polar', wave: 'saw', f: 1, a0: 0, span: 180 } } },
+      { type: 'det', x: 280, y: 34, rot: PI / 2, props: { aw: 50, label: 'A', spec: { wave: { wave: 'sine', f: 1, match: 'sync', phase: .5 }, min: .235 } } },
+      { type: 'det', x: 600, y: 606, rot: -PI / 2, props: { aw: 50, label: 'B', spec: { wave: { wave: 'sine', f: 1, match: 'sync', phase: .25 }, min: .117 } } },
+      { type: 'det', x: 968, y: 320, rot: PI, props: { aw: 40, label: 'C', spec: { wave: { wave: 'sine', f: 1, match: 'sync', phase: 0 }, min: .117 } } }],
+    tray: [{ type: 'split', n: 2, props: { R: .5 } }, { type: 'polar', n: 3, props: { ax: 0 } }],
+    sol: [{ type: 'split', x: 280, y: 320, rot: 45 }, { type: 'split', x: 600, y: 320, rot: -45 }, { type: 'polar', x: 280, y: 180, rot: 90, props: { ax: 0 } }, { type: 'polar', x: 600, y: 460, rot: 90, props: { ax: 135 } }, { type: 'polar', x: 800, y: 320, rot: 0, props: { ax: 90 } }] },
+  { id: 'unmix', name: '20 Unmixing', short: 'Unmixing',
+    note: '<b>Unmixing.</b> Detector M wants magenta: nearly all of the red and the blue of the white beam, with no green. There are no filters in this level.',
+    hints: ['A prism fans white light out into separate colours, with green in the middle.', 'Once the colours have drifted apart, the narrow block can stop one of them on its own. Red and blue still head off in different directions.', 'A lens can bring the fan back together: put it across the red and blue lanes so it images the prism onto M, and park the block on the green lane in between.'],
+    fixed: [
+      { type: 'src', x: 110, y: 0, rot: PI / 2, props: { c: 'w', w: 8, pol: null } },
+      { type: 'det', x: 621.9, y: 536, rot: 3.7145, props: { aw: 30, label: 'M', spec: { rgb: [1, 0, 1], min: .47 } } }],
+    tray: [{ type: 'prism', n: 1, props: { A: 1.6, B: .03 } }, { type: 'block', n: 1, props: { h: 12 } }, { type: 'lens', n: 1, props: { A: 1.5, B: .004, R: 150 } }],
+    sol: [{ type: 'prism', x: 120, y: 200, rot: 2 }, { type: 'block', x: 356.4, y: 364.7, rot: 32.82 }, { type: 'lens', x: 398.4, y: 391.8, rot: 32.82 }] },
+  { id: 'sorting', name: '21 Sorting office', short: 'Sorting office',
+    note: '<b>Sorting office.</b> Three lasers share one beam: a red one standing upright that flashes once a second, a red one lying sideways that flashes twice a second, and a steady green one. A wants the slow red flashes, B the fast red flashes and C the steady green. Each detector should get its own light and nothing else.',
+    hints: ['Sort by colour first: the prism sends red and green off in slightly different directions.', 'The two reds differ only in polarization. Glass at Brewster’s angle reflects upright light only, so the slab can pick out the slow red.', 'Put the prism high on the beam and the slab on the red lane at about 56° incidence, far enough along that the green lane misses it: its reflection drops onto A. The red that carries on through the slab still has both rhythms. The polarizer at 90° keeps only the fast one, and a mirror beyond B turns it back into B. The other mirror does the same for the green and C.'],
+    fixed: [
+      { type: 'src', x: 60, y: 0, rot: PI / 2, props: { c: 'r', w: 10, pol: 0, mod: sq(1) } },
+      { type: 'src', x: 150, y: 0, rot: PI / 2, props: { c: 'r', w: 10, pol: 90, mod: sq(2) } },
+      { type: 'src', x: 240, y: 0, rot: PI / 2, props: { c: 'g', w: 10, pol: null } },
+      { type: 'mirror', x: 150, y: 44, rot: -3 * PI / 4 },
+      { type: 'split', x: 60, y: 44, rot: PI / 4, props: { R: .2 } },
+      { type: 'mirror', x: 240, y: 88, rot: -3 * PI / 4 },
+      { type: 'split', x: 60, y: 88, rot: PI / 4, props: { R: .35 } },
+      { type: 'wall', x: 60, y: 300, rot: 0, props: { w: 70, h: 16 } },
+      { type: 'det', x: 422, y: 606, rot: -PI / 2, props: { aw: 50, label: 'A', spec: { rgb: [1, 0, 0], wave: { wave: 'square', f: 1, duty: .5 }, min: .010 } } },
+      { type: 'det', x: 510, y: 560, rot: 0.1315, props: { aw: 50, label: 'B', spec: { rgb: [1, 0, 0], wave: { wave: 'square', f: 2, duty: .5 }, min: .013 } } },
+      { type: 'det', x: 730, y: 600, rot: 0, props: { aw: 50, label: 'C', spec: { rgb: [0, 1, 0], steady: {}, min: .055 } } }],
+    zones: [[0, 0, 290, 160]],
+    tray: [{ type: 'prism', n: 1, props: { A: 1.6, B: .045 } }, { type: 'slab', n: 1, props: { A: 1.5, B: .004 } }, { type: 'polar', n: 1, props: { ax: 0 } }, { type: 'mirror', n: 2 }],
+    sol: [{ type: 'prism', x: 70, y: 200, rot: 2 }, { type: 'slab', x: 455.7, y: 455.9, rot: 66.39 }, { type: 'polar', x: 491, y: 484, rot: 32.86, props: { ax: 90 } }, { type: 'mirror', x: 633.9, y: 576.4, rot: -159.8 }, { type: 'mirror', x: 851.5, y: 599.8, rot: 13.1 }] },
+];
