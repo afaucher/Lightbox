@@ -30,6 +30,7 @@ const MFMT = { f: v => v.toFixed(1) + ' per s', duty: v => Math.round(v * 100) +
 const srcName = q => q.mod && q.mod.kind === 'color' ? 'Colour laser' : (q.c === 'w' ? 'White' : FNAME[q.c][0].toUpperCase() + FNAME[q.c].slice(1)) + ' laser';
 function wallName(p) { return p.x < 1 ? 'the left wall' : p.x > W - 1 ? 'the right wall' : p.y < 1 ? 'the top wall' : p.y > H - 1 ? 'the bottom wall' : 'the board'; }
 const trayLabel = t => t.type === 'filter' ? FNAME[t.props?.c || 'r'] + ' filter' : NAMES[t.type];
+const TIER = { basic: 'Basics', medium: 'Medium', hard: 'Hard' };
 
 export class UI {
   constructor(sim) {
@@ -40,24 +41,55 @@ export class UI {
   }
   touch() { this.sim.dirty = true; if (this.scene) this.scene.needsRender = true; }
   /* ----- levels ----- */
+  // the level bar: Sandbox, then one labelled group per tier (in LEVELS order), numbered continuously
   buildLevels() {
-    $('levels').innerHTML = LEVELS.map((l, i) => `<button class="chip" data-id="${l.id}" aria-pressed="false" title="${esc(l.name)}" aria-label="${esc(l.name)}">${i ? `<span class="n">${i}</span><span class="t">${esc(l.short)}</span>` : '<span class="n">Sandbox</span>'}</button>`).join('');
-    $('levels').addEventListener('click', e => { const b = e.target.closest('button'); if (b) this.loadLevel(b.dataset.id); });
+    const chip = (l, i) => `<button class="chip t-${l.tier}" data-id="${l.id}" aria-pressed="false" title="${esc((TIER[l.tier] ? TIER[l.tier] + ': ' : '') + l.name)}" aria-label="${esc(l.name)}">${l.tier === 'sandbox' ? '<span class="n">Sandbox</span>' : `<span class="n">${i}</span><span class="t">${esc(l.short)}</span>`}</button>`;
+    let h = '', cur = null;
+    LEVELS.forEach((l, i) => {
+      if (l.tier !== cur) { if (cur && cur !== 'sandbox') h += '</div>'; cur = l.tier; if (cur !== 'sandbox') h += `<div class="tgroup" role="group" aria-label="${esc(TIER[cur] || cur)} levels"><span class="tlab" aria-hidden="true">${esc(TIER[cur] || cur)}</span>`; }
+      h += chip(l, i);
+    });
+    if (cur && cur !== 'sandbox') h += '</div>';
+    const box = $('levels'); box.innerHTML = h;
+    box.addEventListener('click', e => { const b = e.target.closest('button'); if (b) this.loadLevel(b.dataset.id); });
+    // keep the active level in view once fonts and layout settle, and when the bar changes width
+    let rt = 0; window.addEventListener('resize', () => { clearTimeout(rt); rt = setTimeout(() => this.showActiveLevel(), 120); });
+    document.fonts?.ready?.then(() => this.showActiveLevel());
+  }
+  // scroll the level bar (not the page) so the active level's button, and its group label if it starts a group, are visible
+  showActiveLevel() {
+    const box = $('levels'), b = box.querySelector('button[aria-pressed="true"]'); if (!b || box.scrollWidth <= box.clientWidth) return;
+    const xr = box.getBoundingClientRect(), br = b.getBoundingClientRect(), g = b.closest('.tgroup'), lab = g && g.querySelector('.chip') === b ? g.querySelector('.tlab') : null;
+    const l = (lab ? lab.getBoundingClientRect().left : br.left) - xr.left + box.scrollLeft, r = br.right - xr.left + box.scrollLeft, pad = 10;
+    if (l - pad < box.scrollLeft) box.scrollLeft = Math.max(0, l - pad);
+    else if (r + pad > box.scrollLeft + box.clientWidth) box.scrollLeft = Math.min(Math.max(0, l - pad), r + pad - box.clientWidth);
   }
   loadLevel(id) {
-    const sim = this.sim; sim.load(id); this.sel = null; this.drag = null; this.ptrs.clear(); sim.held = null; this.detKey = '';
+    const sim = this.sim, prev = sim.lvl && sim.lvl.id; sim.load(id); this.sel = null; this.drag = null; this.ptrs.clear(); sim.held = null; this.detKey = '';
     const lvl = sim.lvl;
-    document.querySelectorAll('#levels button').forEach(b => { const on = b.dataset.id === lvl.id; b.setAttribute('aria-pressed', on); if (on && b.scrollIntoView) { const box = b.parentElement; const l = b.offsetLeft - box.offsetLeft, r = l + b.offsetWidth; if (l < box.scrollLeft || r > box.scrollLeft + box.clientWidth) box.scrollTo({ left: l - 12, behavior: 'auto' }); } });
+    document.querySelectorAll('#levels button').forEach(b => b.setAttribute('aria-pressed', b.dataset.id === lvl.id));
+    this.showActiveLevel(); requestAnimationFrame(() => this.showActiveLevel());
     $('lvtitle').textContent = lvl.sandbox ? 'Sandbox' : 'Level ' + lvl.name; $('lvnote').innerHTML = lvl.note; $('lvname').textContent = lvl.sandbox ? 'Sandbox' : lvl.name;
     $('solve').hidden = !lvl.sol;
+    if (lvl.id !== prev) this.hintN = 0;   // revealed hints survive Reset, not a change of level
+    this.renderHints();
     this.renderTray(); this.renderSel(); this.renderSrcs(); this.renderDets(); this.updateStatus();
     if (this.scene) this.scene.needsRender = true;
+  }
+  /* ----- hints: each tap reveals the next one under the level note ----- */
+  renderHints() {
+    const hs = this.sim.lvl.hints || [], n = Math.min(this.hintN || 0, hs.length), box = $('hintbox'), b = $('hint');
+    box.hidden = !hs.length; if (!hs.length) return;
+    const h = hs.slice(0, n).map((t, i) => `<li><b>Hint ${i + 1}.</b> ${t}</li>`).join(''); const ol = $('hints'); if (ol._h !== h) { ol.innerHTML = h; ol._h = h; } ol.hidden = !n;
+    b.disabled = n >= hs.length; b.textContent = n >= hs.length ? (hs.length > 1 ? 'All ' + hs.length + ' hints shown' : 'Hint shown') : 'Hint ' + (n + 1) + ' of ' + hs.length;
+    b.setAttribute('aria-label', n >= hs.length ? b.textContent : 'Show hint ' + (n + 1) + ' of ' + hs.length);
   }
   /* ----- toolbar ----- */
   bindTools() {
     const sim = this.sim, tog = (id, get, set) => { const b = $(id); b.setAttribute('aria-pressed', !!get()); b.addEventListener('click', () => { set(!get()); b.setAttribute('aria-pressed', !!get()); }); };
     $('reset').addEventListener('click', () => this.loadLevel(sim.lvl.id));
     $('solve').addEventListener('click', () => this.showSolution());
+    $('hint').addEventListener('click', () => { const n = (sim.lvl.hints || []).length; if ((this.hintN || 0) < n) { this.hintN = (this.hintN || 0) + 1; this.renderHints(); } });
     tog('snap', () => sim.opts.snap, v => { sim.opts.snap = v; this.renderSel(); });
     tog('top', () => this.scene && this.scene.top, v => { if (this.scene) this.scene.setTop(v); });
     tog('rays', () => sim.opts.rays, v => { sim.opts.rays = v; this.touch(); });
@@ -217,7 +249,8 @@ export class UI {
     if (key !== this.detKey) {
       this.detKey = key;
       el.innerHTML = ds.length ? ds.map(p => `<div class="det" data-id="${p.id}"><h4><span class="lamp" aria-hidden="true"></span>Detector ${esc(p.props.label)}<span class="dstat"></span></h4><div class="crit"></div><canvas class="scope" aria-label="Live scope for detector ${esc(p.props.label)}"></canvas></div>`).join('')
-        + '<p class="legend">Each scope shows the last 4 seconds of light reaching that detector, newest at the right, one trace per colour band (lettered R, G, B; white is the total). The dim line is what the detector wants. A ring fills while a goal holds.</p>'
+        + '<p class="legend">Each scope shows the last 4 seconds of light reaching that detector, newest at the right, one trace per colour band (lettered R, G, B; white is the total). The dim line is what the detector wants. A ring fills while a goal holds.'
+        + (ds.some(p => p.props.spec?.wave?.match === 'sync') ? ' For a rhythm in step with the clock, the dim line keeps the box’s time and the amber ticks mark each second: a trace to the left of the line is early, to the right is late.' : '') + '</p>'
         : '<p class="small">No detectors yet. Drop one from the box to measure a beam.</p>';
     }
     for (const p of ds) {
@@ -252,11 +285,18 @@ export class UI {
     g.lineWidth = 2 * d; g.strokeStyle = 'rgba(175,255,195,.36)'; g.fillStyle = 'rgba(150,255,180,.07)';
     const kStart = sim.tk - NS;
     if (sp.wave) {
-      const w = sp.wave, st = tm.wave, rr = st && st.r && !st.r.dark ? st.r : null, bf = rr ? rr.f : mF(w), sh = rr ? rr.sh : 0;
+      // a free rhythm's target slides to line up with what arrives; a clock-synced one is pinned to the box's clock,
+      // so the trace visibly arrives early (left of the target) or late (right of it)
+      const w = sp.wave, sync = w.match === 'sync', st = tm.wave, rr = st && st.r && !st.r.dark ? st.r : null, bf = sync || !rr ? mF(w) : rr.f, off = sync ? (w.phase || 0) : rr ? rr.sh / NBIN : 0;
       const src = w.ch != null ? S[w.ch] : tot, M = Math.min(src.length, 3 * SR); let lo = 0, hi = 0;
       if (M > 8) { const part = src.subarray(src.length - M); lo = prc(part, .05); hi = prc(part, .95); }
       if (hi - lo < .004 * Math.max(1, hi)) { lo = 0; hi = Math.max(hi, ys * .7); }
-      g.beginPath(); for (let i = 0; i <= 240; i++) { const k = kStart + i / 240 * NS, v = lo + (hi - lo) * wv(w, k / SR * bf + sh / NBIN), x = X(k); i ? g.lineTo(x, Y(v)) : g.moveTo(x, Y(v)); } g.stroke();
+      if (sync) {   // the clock's beat: a tick at the top and bottom edge for every whole second
+        g.save(); g.strokeStyle = 'rgba(255,214,140,.55)'; g.lineWidth = 1.5 * d; g.beginPath();
+        for (let s = Math.ceil(tNow - SCOPE_S); s <= tNow; s++) { const x = Math.round(X(s * SR)) + .5; if (x >= x0) { g.moveTo(x, 0); g.lineTo(x, 6 * d); g.moveTo(x, Hc); g.lineTo(x, Hc - 6 * d); } }
+        g.stroke(); g.restore();
+      }
+      g.beginPath(); for (let i = 0; i <= 240; i++) { const k = kStart + i / 240 * NS, v = lo + (hi - lo) * wv(w, k / SR * bf + off), x = X(k); i ? g.lineTo(x, Y(v)) : g.moveTo(x, Y(v)); } g.stroke();
     }
     if (sp.steady) { let m = 0; const M = Math.min(N, 2 * SR); for (let i = N - M; i < N; i++) m += tot[i]; m = M ? m / M : 0; if (m > .002) { g.fillRect(x0, Y(m * 1.1), PW, Y(m * .9) - Y(m * 1.1)); g.beginPath(); g.moveTo(x0, Y(m)); g.lineTo(x1, Y(m)); g.stroke(); } }
     if (sp.min != null || sp.max != null) { const lo = sp.min ?? 0, hi = sp.max ?? Math.max(ys, 1); g.fillRect(x0, Y(Math.min(hi, ys * 1.08)), PW, Y(lo) - Y(Math.min(hi, ys * 1.08))); g.setLineDash([5 * d, 4 * d]); g.beginPath(); g.moveTo(x0, Y(lo)); g.lineTo(x1, Y(lo)); if (sp.max != null) { g.moveTo(x0, Y(hi)); g.lineTo(x1, Y(hi)); } g.stroke(); g.setLineDash([]); }

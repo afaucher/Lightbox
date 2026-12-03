@@ -35,6 +35,13 @@ a{color:var(--oak)}
 .levels{display:flex;gap:4px;overflow-x:auto;flex:1;padding:2px;scrollbar-width:thin;scroll-padding:12px}
 .chip{flex:none;min-width:44px;padding:6px 11px;font-variant-numeric:tabular-nums}
 .chip .t{display:none}
+/* level groups: a small label before each tier; medium and hard chips carry a tint and a coloured foot */
+.tgroup{flex:none;display:flex;gap:4px;align-items:center}
+.tlab{flex:none;font-size:11px;font-weight:700;letter-spacing:.07em;text-transform:uppercase;color:var(--mute);padding:0 1px 0 9px;white-space:nowrap;-webkit-user-select:none;user-select:none}
+.chip.t-medium{background:#35261a;border-color:#6e5130;box-shadow:inset 0 -3px 0 #d9a85a}
+.chip.t-hard{background:#3a201a;border-color:#7a3d2f;box-shadow:inset 0 -3px 0 #f0705a}
+.chip.t-medium[aria-pressed=true]{background:var(--oak);border-color:var(--oak);box-shadow:inset 0 -3px 0 #6a4214}
+.chip.t-hard[aria-pressed=true]{background:var(--oak);border-color:var(--oak);box-shadow:inset 0 -3px 0 #9c2d1c}
 @media(min-width:1440px){.chip .t{display:inline;margin-left:6px;font-weight:500}.chip[aria-pressed=true] .t{font-weight:700}}
 .design{white-space:nowrap;min-height:44px;display:inline-flex;align-items:center;padding:0 4px;font-weight:600}
 .design[hidden]{display:none}
@@ -62,6 +69,12 @@ a{color:var(--oak)}
 .panel h3{font-size:16px;font-weight:700;margin-bottom:8px}
 .note p{margin:0;color:var(--mute);font-size:14px}
 .note b{color:var(--ink)}
+.hintbox{margin-top:8px}
+.hintbox[hidden]{display:none}
+.hints{margin:0 0 8px;padding:0;list-style:none;display:flex;flex-direction:column;gap:6px;font-size:14px;color:var(--mute)}
+.hints[hidden]{display:none}
+.hints li{border-left:3px solid var(--oak);padding:2px 0 2px 9px}
+.hints b{color:var(--ink)}
 #tray{display:grid;grid-template-columns:repeat(auto-fill,minmax(78px,1fr));gap:6px}
 .ti{display:flex;flex-direction:column;align-items:center;gap:2px;padding:6px 4px;font-size:12.5px;line-height:1.2;text-align:center;touch-action:none;-webkit-user-select:none;user-select:none;position:relative}
 .ti svg{width:40px;height:30px}
@@ -140,7 +153,7 @@ input[type=text]{font:inherit;color:var(--ink);background:var(--bg2);border:1px 
       </div>
     </section>
     <aside class="drawer" aria-label="Pieces and detectors">
-      <section class="panel note"><h2 id="lvtitle"></h2><p id="lvnote"></p></section>
+      <section class="panel note"><h2 id="lvtitle"></h2><p id="lvnote"></p><div class="hintbox" id="hintbox" hidden><ol class="hints" id="hints" aria-live="polite" hidden></ol><button id="hint" type="button">Hint</button></div></section>
       <section class="panel"><h3>Pieces</h3><div id="tray"></div><p class="small">Drag a piece onto the board, or tap to drop it in the middle. Drag it off the board to put it back.</p></section>
       <section class="panel" id="sel"></section>
       <section class="panel" id="srcp" hidden><h3>Incoming light</h3><div id="srcs"></div></section>
