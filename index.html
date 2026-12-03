@@ -33,6 +33,9 @@ a{color:var(--oak)}
 .bar{flex:none;display:flex;align-items:center;gap:10px 14px;padding:5px 12px;border-bottom:1px solid var(--line);background:var(--bg)}
 .brand{font-size:24px;font-weight:800;white-space:nowrap}
 .levels{display:flex;gap:4px;overflow-x:auto;flex:1;padding:2px;scrollbar-width:thin;scroll-padding:12px}
+.levels.fr{-webkit-mask-image:linear-gradient(to right,#000 calc(100% - 44px),transparent);mask-image:linear-gradient(to right,#000 calc(100% - 44px),transparent)}
+.levels.fl{-webkit-mask-image:linear-gradient(to right,transparent,#000 44px);mask-image:linear-gradient(to right,transparent,#000 44px)}
+.levels.fl.fr{-webkit-mask-image:linear-gradient(to right,transparent,#000 44px,#000 calc(100% - 44px),transparent);mask-image:linear-gradient(to right,transparent,#000 44px,#000 calc(100% - 44px),transparent)}
 .chip{flex:none;min-width:44px;padding:6px 11px;font-variant-numeric:tabular-nums}
 .chip .t{display:none}
 /* level groups: a small label before each tier; medium and hard chips carry a tint and a coloured foot */

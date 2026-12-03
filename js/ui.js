@@ -55,14 +55,18 @@ export class UI {
     // keep the active level in view once fonts and layout settle, and when the bar changes width
     let rt = 0; window.addEventListener('resize', () => { clearTimeout(rt); rt = setTimeout(() => this.showActiveLevel(), 120); });
     document.fonts?.ready?.then(() => this.showActiveLevel());
+    // fade whichever edge of the bar has more levels beyond it, so it reads as scrollable
+    box.addEventListener('scroll', () => this.levelEdges(), { passive: true }); this.levelEdges();
   }
+  levelEdges() { const box = $('levels'), over = box.scrollWidth - box.clientWidth; box.classList.toggle('fl', over > 2 && box.scrollLeft > 2); box.classList.toggle('fr', over > 2 && box.scrollLeft < over - 2); }
   // scroll the level bar (not the page) so the active level's button, and its group label if it starts a group, are visible
   showActiveLevel() {
-    const box = $('levels'), b = box.querySelector('button[aria-pressed="true"]'); if (!b || box.scrollWidth <= box.clientWidth) return;
+    const box = $('levels'), b = box.querySelector('button[aria-pressed="true"]'); if (!b || box.scrollWidth <= box.clientWidth) { this.levelEdges(); return; }
     const xr = box.getBoundingClientRect(), br = b.getBoundingClientRect(), g = b.closest('.tgroup'), lab = g && g.querySelector('.chip') === b ? g.querySelector('.tlab') : null;
     const l = (lab ? lab.getBoundingClientRect().left : br.left) - xr.left + box.scrollLeft, r = br.right - xr.left + box.scrollLeft, pad = 10;
     if (l - pad < box.scrollLeft) box.scrollLeft = Math.max(0, l - pad);
     else if (r + pad > box.scrollLeft + box.clientWidth) box.scrollLeft = Math.min(Math.max(0, l - pad), r + pad - box.clientWidth);
+    this.levelEdges();
   }
   loadLevel(id) {
     const sim = this.sim, prev = sim.lvl && sim.lvl.id; sim.load(id); this.sel = null; this.drag = null; this.ptrs.clear(); sim.held = null; this.detKey = '';
